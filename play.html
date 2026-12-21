@@ -3,29 +3,35 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#141720" />
+  <meta name="theme-color" content="#5ec8ff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>PartyPad · mando</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" />
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body class="pad">
   <div id="join" class="view">
-    <h1>🎮 PartyPad</h1>
-    <form id="joinForm" autocomplete="off">
+    <h1 class="logo small">
+      <span style="--i:0;--c:#ff5a5f">P</span><span style="--i:1;--c:#ff8c42">a</span><span style="--i:2;--c:#ffcc00">r</span><span style="--i:3;--c:#2ecc71">t</span><span style="--i:4;--c:#3fa7ff">y</span><span style="--i:5;--c:#b46bff">P</span><span style="--i:6;--c:#ff6fb5">a</span><span style="--i:7;--c:#00d1c1">d</span>
+    </h1>
+    <form id="joinForm" class="card" autocomplete="off">
       <label>Código de sala
         <input id="codeIn" maxlength="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" />
       </label>
       <label>Tu nombre
         <input id="nameIn" maxlength="14" placeholder="¿Cómo te llamas?" />
       </label>
-      <button type="submit" class="primary">Entrar</button>
+      <button type="submit" class="primary">¡A jugar!</button>
     </form>
     <p id="joinErr" class="err"></p>
   </div>
 
   <div id="msg" class="view hidden">
+    <canvas class="me-buddy" width="240" height="220"></canvas>
     <div id="msgText" class="big"></div>
     <div id="msgSub" class="sub"></div>
     <div id="retryBox" class="hidden stack">
@@ -35,13 +41,14 @@
   </div>
 
   <div id="lobby" class="view hidden">
-    <div class="me"><span class="dot"></span><b id="meName"></b></div>
+    <canvas class="me-buddy" width="240" height="220"></canvas>
+    <div class="me"><b id="meName"></b></div>
     <p id="lobbyText" class="sub"></p>
     <div id="gamePick" class="stack"></div>
   </div>
 
   <div id="tap" class="view hidden">
-    <button id="tapBtn" class="tapbtn">¡TOCA!</button>
+    <button id="tapBtn" class="tapbtn"><span id="tapLabel">¡TOCA!</span></button>
   </div>
 
   <div id="stick" class="view hidden">
@@ -53,6 +60,7 @@
   </div>
 
   <div id="results" class="view hidden">
+    <canvas class="me-buddy" width="240" height="220"></canvas>
     <div id="resRank" class="big"></div>
     <div id="resLabel" class="sub"></div>
     <div id="resLeader" class="stack hidden">

@@ -12,14 +12,22 @@ Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin ap
   joystick, y muestran la pantalla de mando que la tele les pide.
 - Si un móvil se desconecta (recarga, wifi), tiene **15 s** para volver con su color y sus puntos.
 - El primer jugador en entrar es el **anfitrión 👑** y elige los juegos desde su móvil, así no hace falta ratón en la tele.
+- Estilo cartoon propio: cada jugador es un personaje redondo (con su color y accesorio) que parpadea, salta y reacciona.
+  Efectos de partículas, confeti, temblor de pantalla y **sonidos chiptune sintetizados con WebAudio** (sin ficheros de audio).
+  Los navegadores solo permiten sonido tras un clic o una tecla, por eso la tele muestra el botón «Activar sonido».
 
 ```
 index.html          pantalla de la tele: sala, QR, lista de jugadores, bucle de juego
 play.html           mando del móvil: unirse, botón grande, joystick
-js/host.js          lógica de la tele (sala, jugadores, puntos, cambio de pantallas)
+js/host.js          lógica de la tele (sala, jugadores, puntos, cuenta atrás, cambio de pantallas)
+js/results.js       escena de resultados (podio, confeti, marcador)
 js/controller.js    lógica del mando
+js/audio.js         efectos de sonido sintetizados
 js/net.js           constantes compartidas (prefijo de sala, colores…)
-js/games/*.js       un fichero por minijuego
+js/games/gfx.js     utilidades de dibujo: texto con borde, paneles, estrellas, easing
+js/games/fx.js      partículas, confeti, textos flotantes, temblor y destellos
+js/games/buddy.js   los personajes
+js/games/<juego>.js un fichero por minijuego
 ```
 
 ## Juegos incluidos
@@ -27,8 +35,8 @@ js/games/*.js       un fichero por minijuego
 | Juego | Mando | Idea |
 |---|---|---|
 | 🏃 Carrera de dedos | botón | Toca sin parar: el primero en llegar a la meta gana |
-| ⚡ Reflejos | botón | Toca cuando la tele se ponga verde; si te adelantas, pierdes la ronda |
-| ⭐ Caza estrellas | joystick + 💨 | Recoge estrellas y embiste a los demás para robárselas |
+| ⚡ Reflejos | botón | Toca cuando salga «¡TOCA!» en verde; cuidado con las trampas («¡TOMATE!») |
+| ⭐ Caza estrellas | joystick + 💨 | Recoge estrellas (la dorada vale 3) y embiste a los demás para robárselas |
 
 ## Probarlo en local
 
@@ -53,12 +61,12 @@ Crea `js/games/miJuego.js` y añádelo a `GAMES` en `js/host.js`:
 
 ```js
 export default {
-  id: 'mijuego', name: 'Mi juego', emoji: '🎯',
+  id: 'mijuego', name: 'Mi juego', emoji: '🎯', color: '#ff8c42',
   desc: 'Explicación de una línea que sale en el menú y en la cuenta atrás.',
   controls: 'tap',        // 'tap' (botón grande) o 'stick' (joystick + botón)
   tapLabel: '¡YA!',       // texto del botón (tap) · aLabel / hint para 'stick'
 
-  create(api) {           // api.players = [{ id, name, color }], api.sendTo(id, msg), api.finish(ranking)
+  create(api) {           // api.players = [{ id, name, color, style, seed }], api.sendTo(id, msg), api.finish(ranking)
     return {
       input(pid, msg) {},  // msg.k = 'tap' | 'stick' (msg.x, msg.y en -1..1) | 'a'
       update(dt) {},       // dt en segundos; llama a api.finish([{ id, label }, …]) en orden de clasificación
@@ -69,7 +77,8 @@ export default {
 };
 ```
 
-Desde un juego puedes mandar a un móvil `{ t: 'vibrate', ms }` o `{ t: 'screen', screen: 'msg', text, sub }`.
+Para que se vea como el resto, dibuja a los jugadores con `drawBuddy()` (de `buddy.js`), usa `FX` para los efectos
+y `sfx` (de `audio.js`) para los sonidos. Desde un juego puedes mandar a un móvil `{ t: 'vibrate', ms }` o `{ t: 'screen', screen: 'msg', text, sub }`.
 
 ## Limitaciones conocidas
 

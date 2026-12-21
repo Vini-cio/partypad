@@ -1,21 +1,25 @@
 // The TV: opens a room, shows the QR, keeps the players and runs the games.
 // Phones only send inputs; all game state lives here.
 import { PREFIX, MAX_PLAYERS, COLORS, randomCode, send } from './net.js';
+import { unlockAudio, audioReady, soundOn, setSound, sfx } from './audio.js';
+import { drawBuddy } from './games/buddy.js';
+import { text, panel, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
+import { createResults } from './results.js';
 import tapRace from './games/tapRace.js';
 import reflex from './games/reflex.js';
 import stars from './games/stars.js';
 
 const GAMES = [tapRace, reflex, stars];
 const COUNTDOWN = 3;
-const RESULTS_TIMEOUT = 25000;
+const RESULTS_TIMEOUT = 30000;
 const GRACE = 15000; // a phone that drops (reload, wifi blip) keeps its place this long
 
 const $ = s => document.querySelector(s);
-const players = new Map(); // pid → { pid, name, color, conn, score, joinedAt }
+const players = new Map(); // pid → { pid, name, color, style, seed, conn, score, joinedAt, gone }
 let peer = null;
 let code = '';
 let mode = 'lobby'; // lobby | game | results
-let current = null; // { def, inst, phase, t, ids, ended }
+let current = null; // { def, inst, phase, t, goT, ids, ended, results, scene }
 let resultsTimer = null;
 
 // ---------------------------------------------------------------- room
@@ -52,16 +56,16 @@ function showRoom() {
   const qr = qrcode(0, 'M');
   qr.addData(url);
   qr.make();
-  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
-  $('#code').textContent = code;
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 1, scalable: true });
+  $('#code').innerHTML = [...code].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
   $('#url').textContent = url.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
 
   if (location.protocol === 'file:') {
     setStatus('Ábrelo desde un servidor web (GitHub Pages o python3 -m http.server) para que entren los móviles.', true);
   } else if (['localhost', '127.0.0.1'].includes(location.hostname)) {
-    setStatus('Estás en localhost: los móviles no llegan aquí. Usa la IP de tu ordenador en la red o abre play.html en otra pestaña.', true);
+    setStatus('En localhost los móviles no llegan: abre la tele con la IP de tu ordenador.', true);
   } else {
-    setStatus('Sala abierta. ¡Escanead el QR!');
+    setStatus('');
   }
   renderLobby();
 }
@@ -69,6 +73,7 @@ function showRoom() {
 function setStatus(msg, warn = false) {
   const el = $('#status');
   el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
   el.classList.toggle('warn', warn);
 }
 
@@ -109,10 +114,12 @@ function join(conn, msg) {
       return null;
     }
     const used = new Set([...players.values()].map(p => p.color));
-    p = { pid, name, color: COLORS.find(c => !used.has(c)) || COLORS[0], conn, score: 0, joinedAt: Date.now() };
+    const color = COLORS.find(c => !used.has(c)) || COLORS[0];
+    p = { pid, name, color, style: COLORS.indexOf(color), seed: seedOf(pid), conn, score: 0, joinedAt: Date.now() };
     players.set(pid, p);
+    sfx.join();
   }
-  send(conn, { t: 'welcome', name: p.name, color: p.color, code });
+  send(conn, { t: 'welcome', name: p.name, color: p.color, style: p.style, seed: p.seed, code });
   renderLobby();
   if (mode === 'game') send(conn, screenFor(p));
   else pushScreens();
@@ -132,6 +139,7 @@ function leave(pid) {
 
 function remove(pid) {
   players.delete(pid);
+  sfx.leave();
   if (current) {
     current.ids.delete(pid);
     current.inst.leave?.(pid);
@@ -156,18 +164,17 @@ function onMessage(p, msg) {
   }
 }
 
+const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color }));
+
 // What each phone should be showing right now.
 function screenFor(p) {
   const lead = leader();
   if (mode === 'lobby') {
-    return {
-      t: 'screen', screen: 'lobby', leader: lead === p, leaderName: lead?.name || '',
-      games: GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji })),
-    };
+    return { t: 'screen', screen: 'lobby', leader: lead === p, leaderName: lead?.name || '', games: gameList() };
   }
   if (mode === 'game') {
     if (!current.ids.has(p.pid)) return { t: 'screen', screen: 'msg', text: 'Partida en curso', sub: 'Entrarás en la siguiente 🙌' };
-    if (current.phase === 'countdown') return { t: 'screen', screen: 'msg', text: '¡Prepárate!', sub: `${current.def.emoji} ${current.def.name}` };
+    if (current.phase === 'countdown') return { t: 'screen', screen: 'msg', text: '¡Prepárate!', sub: `${current.def.emoji} ${current.def.name}`, look: true };
     const d = current.def;
     return { t: 'screen', screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint };
   }
@@ -191,8 +198,8 @@ function startGame(id) {
   const online = [...players.values()].filter(p => p.conn);
   if (!def || online.length === 0) return;
   clearTimeout(resultsTimer);
-  const list = online.map(p => ({ id: p.pid, name: p.name, color: p.color }));
-  current = { def, phase: 'countdown', t: COUNTDOWN, ids: new Set(list.map(p => p.id)), ended: false };
+  const list = online.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed }));
+  current = { def, phase: 'countdown', t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
     players: list,
     sendTo: (pid, msg) => send(players.get(pid)?.conn, msg),
@@ -202,6 +209,7 @@ function startGame(id) {
   show('stage');
   resize();
   pushScreens();
+  sfx.tick();
 }
 
 function finishGame(ranking) {
@@ -214,10 +222,11 @@ function finishGame(ranking) {
     players.get(r.id).score += pts;
     return { ...r, rank: i + 1, pts };
   });
+  current.scene = createResults({ def: current.def, results: current.results, players });
   mode = 'results';
-  renderResults();
-  show('results');
+  $('#backBtn').classList.remove('hidden');
   pushScreens();
+  sfx.fanfare();
   resultsTimer = setTimeout(toLobby, RESULTS_TIMEOUT);
 }
 
@@ -225,12 +234,13 @@ function toLobby() {
   clearTimeout(resultsTimer);
   mode = 'lobby';
   current = null;
+  $('#backBtn').classList.add('hidden');
   show('lobby');
   renderLobby();
   pushScreens();
 }
 
-// ---------------------------------------------------------------- rendering (DOM)
+// ---------------------------------------------------------------- lobby (DOM)
 
 function show(id) {
   for (const el of document.querySelectorAll('.screen')) el.classList.toggle('hidden', el.id !== id);
@@ -243,31 +253,49 @@ function esc(s) {
 function renderLobby() {
   const lead = leader();
   const sorted = [...players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
+  const now = Date.now();
   $('#count').textContent = `${players.size}/${MAX_PLAYERS}`;
-  $('#players').innerHTML = sorted.length
-    ? sorted.map(p => `<li class="${p.conn ? '' : 'offline'}" title="${p.conn ? '' : 'Desconectado'}"><span class="dot" style="background:${p.color}"></span><span class="name">${esc(p.name)}</span>${p === lead ? '<span title="Elige el juego">👑</span>' : ''}<span class="score">${p.score} pts</span></li>`).join('')
-    : '<li class="empty">Nadie todavía… ¡saca el móvil!</li>';
+  let html = sorted.map(p => `
+    <li class="slot ${p.conn ? '' : 'offline'} ${now - p.joinedAt < 800 ? 'new' : ''}" style="--c:${p.color}">
+      <canvas class="buddy" width="160" height="150" data-pid="${esc(p.pid)}"></canvas>
+      <span class="name">${esc(p.name)}</span>
+      <span class="score">${p === lead ? '👑 ' : ''}${p.score} pts</span>
+    </li>`).join('');
+  for (let i = sorted.length; i < MAX_PLAYERS; i++) html += `<li class="slot empty"><span class="q">?</span><span class="name">Libre</span></li>`;
+  $('#players').innerHTML = html;
   $('#games').innerHTML = GAMES.map(g => `
-    <button class="game" data-id="${g.id}" ${players.size ? '' : 'disabled'}>
-      <span class="emoji">${g.emoji}</span>
+    <button class="game" data-id="${g.id}" style="--c:${g.color}" ${players.size ? '' : 'disabled'}>
+      <span class="band"><span class="emoji">${g.emoji}</span></span>
       <span class="gname">${esc(g.name)}</span>
       <span class="gdesc">${esc(g.desc)}</span>
       <span class="gctl">${g.controls === 'stick' ? '🕹️ Joystick' : '👆 Botón'}</span>
     </button>`).join('');
-  $('#hint').textContent = lead
-    ? `${lead.name} 👑 elige el juego desde su móvil (o haz clic aquí).`
-    : 'El primer jugador en entrar elige el juego desde su móvil.';
+  $('#hint').innerHTML = lead
+    ? `<b style="color:${lead.color}">${esc(lead.name)}</b> 👑 elige el juego desde su móvil`
+    : '¡Escanea el QR para unirte! El primero en entrar elige el juego 👑';
 }
 
-function renderResults() {
-  $('#resTitle').textContent = `${current.def.emoji} ${current.def.name}`;
-  const medal = i => ['🥇', '🥈', '🥉'][i] || `${i + 1}º`;
-  $('#resList').innerHTML = current.results.map((r, i) => {
-    const p = players.get(r.id);
-    return `<li><span class="medal">${medal(i)}</span><span class="dot" style="background:${p.color}"></span><span class="name">${esc(p.name)}</span><span class="label">${esc(r.label)}</span><span class="pts">+${r.pts}</span></li>`;
-  }).join('');
-  const total = [...players.values()].sort((a, b) => b.score - a.score);
-  $('#totalList').innerHTML = total.map(p => `<li><span class="dot" style="background:${p.color}"></span><span class="name">${esc(p.name)}</span><span class="pts">${p.score}</span></li>`).join('');
+function drawLobbyBuddies(time) {
+  const lead = leader();
+  for (const c of document.querySelectorAll('canvas.buddy')) {
+    const p = players.get(c.dataset.pid);
+    if (!p) continue;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    const hop = Math.max(0, Math.sin(time * 3 + p.seed)) ** 6;
+    drawBuddy(g, 80, 138, 46, p.color, {
+      t: time, seed: p.seed, style: p.style, lift: hop * 22, sq: 1 + Math.sin(time * 4 + p.seed) * 0.03 - hop * 0.04,
+      mood: p.conn ? (hop > 0.5 ? 'win' : 'happy') : 'sad', alpha: p.conn ? 1 : 0.45, crown: p === lead,
+      lookX: Math.sin(time * 0.7 + p.seed), lookY: 0.2,
+    });
+  }
+}
+
+function updateSoundBtn() {
+  const b = $('#snd');
+  if (!audioReady()) b.textContent = '🔇 Activar sonido';
+  else b.textContent = soundOn() ? '🔊 Sonido' : '🔇 Silencio';
+  b.classList.toggle('attention', !audioReady() && soundOn());
 }
 
 // ---------------------------------------------------------------- canvas loop
@@ -285,40 +313,92 @@ function resize() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+function drawCountdown(c) {
+  const e = COUNTDOWN - c.t; // seconds since the countdown started
+  g.fillStyle = 'rgba(25,20,45,.5)';
+  g.fillRect(0, 0, cw, ch);
+
+  // intro card
+  const k = ease.outBack(clamp01(e / 0.45));
+  const w = Math.min(cw * 0.86, 900), h = 160;
+  g.save();
+  g.translate(cw / 2, ch * 0.24);
+  g.scale(k, k);
+  panel(g, -w / 2, -h / 2, w, h, 32, '#fff', 8);
+  g.fillStyle = c.def.color;
+  g.beginPath();
+  g.arc(-w / 2 + 90, 0, 58, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = INK;
+  g.stroke();
+  text(g, c.def.emoji, -w / 2 + 90, 4, 60, { stroke: null });
+  text(g, c.def.name, -w / 2 + 170, -30, 46, { fill: c.def.color, align: 'left', maxW: w - 200 });
+  const ds = fit(g, c.def.desc, w - 200, 24, 600);
+  text(g, c.def.desc, -w / 2 + 170, 28, ds, { fill: '#5d5d75', stroke: null, align: 'left', weight: 600 });
+  g.restore();
+
+  // 3, 2, 1
+  const n = Math.max(1, Math.ceil(c.t));
+  const local = n - c.t; // 0 → 1 within each number
+  const s = ease.outBack(clamp01(local * 3)) * (1 - clamp01((local - 0.8) * 5) * 0.4);
+  g.save();
+  g.translate(cw / 2, ch * 0.64);
+  g.rotate(Math.sin(local * 12) * 0.08 * (1 - local));
+  g.scale(s, s);
+  text(g, String(n), 0, 0, Math.min(300, ch * 0.42), { fill: ['#2ecc71', '#ffcc00', '#ff5a5f'][n - 1] || '#fff', line: 24 });
+  g.restore();
+}
+
+function drawGo(c) {
+  const k = 1 - c.goT / 0.9; // 0 → 1
+  g.save();
+  g.globalAlpha = clamp01((1 - k) * 2.5);
+  g.translate(cw / 2, ch / 2);
+  const s = ease.outBack(clamp01(k * 4)) * (1 + k * 0.4);
+  g.scale(s, s);
+  g.rotate(-0.06);
+  text(g, '¡YA!', 0, 0, Math.min(260, ch * 0.36), { fill: '#ffd34d', line: 26 });
+  g.restore();
+}
+
 let last = performance.now();
+let lastTick = COUNTDOWN;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  const time = now / 1000;
+
+  if (mode === 'lobby') drawLobbyBuddies(time);
+
   if (mode === 'game' && current) {
     if (current.phase === 'countdown') {
       current.t -= dt;
+      const n = Math.ceil(current.t);
+      if (n < lastTick && n > 0) sfx.tick();
+      lastTick = n;
       if (current.t <= 0) {
         current.phase = 'play';
+        current.goT = 0.9;
+        lastTick = COUNTDOWN;
+        sfx.go();
         pushScreens();
       }
     } else {
+      current.goT = Math.max(0, current.goT - dt);
       current.inst.update(dt);
     }
   }
-  // finish() may have run inside update(), so check again before drawing.
+  // finish() may have run inside update(), so check the mode again.
   if (mode === 'game' && current) {
     current.inst.draw(g, cw, ch);
-    if (current.phase === 'countdown') {
-      g.fillStyle = 'rgba(10,12,18,.72)';
-      g.fillRect(0, 0, cw, ch);
-      g.fillStyle = '#fff';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = `900 ${Math.min(260, cw / 4)}px ui-rounded, system-ui, sans-serif`;
-      g.fillText(String(Math.ceil(current.t)), cw / 2, ch / 2 - 40);
-      g.font = '700 34px ui-rounded, system-ui, sans-serif';
-      g.fillText(current.def.desc, cw / 2, ch / 2 + 120);
-    }
-    g.font = '700 18px ui-rounded, system-ui, sans-serif';
-    g.fillStyle = 'rgba(255,255,255,.5)';
-    g.textAlign = 'right';
-    g.fillText(`Sala ${code}`, cw - 20, ch - 18);
+    if (current.phase === 'countdown') drawCountdown(current);
+    else if (current.goT > 0) drawGo(current);
+  } else if (mode === 'results' && current?.scene) {
+    current.scene.update(dt);
+    current.scene.draw(g, cw, ch);
   }
+  if (mode !== 'lobby') text(g, `Sala ${code}`, cw - 20, ch - 22, 18, { align: 'right', fill: '#fff' });
   requestAnimationFrame(frame);
 }
 
@@ -333,6 +413,17 @@ $('#fs').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen?.();
   else document.documentElement.requestFullscreen?.();
 });
+$('#snd').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!audioReady()) { setSound(true); unlockAudio(); }
+  else setSound(!soundOn());
+  setTimeout(updateSoundBtn, 50);
+  if (soundOn()) setTimeout(() => sfx.join(), 80);
+});
+// Browsers start audio only after a user gesture: any click or key (TV remote) unlocks it.
+for (const ev of ['pointerdown', 'keydown']) {
+  addEventListener(ev, () => { unlockAudio(); setTimeout(updateSoundBtn, 50); });
+}
 addEventListener('resize', resize);
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && mode === 'results') toLobby();
@@ -343,5 +434,6 @@ if (typeof Peer === 'undefined' || typeof qrcode === 'undefined') {
 } else {
   openRoom();
 }
+updateSoundBtn();
 resize();
 requestAnimationFrame(frame);

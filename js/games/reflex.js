@@ -1,65 +1,93 @@
-import { text, avatar, initial, roundRect } from './draw.js';
+import { text, badge, panel, sunburst, ease, clamp01, INK } from './gfx.js';
+import { drawBuddy, drawDizzy } from './buddy.js';
+import { FX } from './fx.js';
+import { sfx } from '../audio.js';
 
 const ROUNDS = 5;
+// Fake-outs that start like "¡TOCA!": tapping on them counts as too early.
+const FAKES = ['¡TOMATE!', '¡TORTUGA!', '¡TOSTADA!', '¡TOBOGÁN!', '¡TOPO!'];
 
 export default {
   id: 'reflex',
   name: 'Reflejos',
   emoji: '⚡',
-  desc: 'Mira la tele: cuando se ponga verde, toca. Si tocas antes de tiempo, pierdes la ronda.',
+  color: '#ff5a5f',
+  desc: 'Cuando la tele diga ¡TOCA! en verde, toca. ¡Cuidado con las trampas!',
   controls: 'tap',
   tapLabel: '¡YA!',
 
   create(api) {
-    const st = api.players.map(p => ({ p, wins: 0, times: [], foul: false, rt: null }));
+    const st = api.players.map(p => ({ p, wins: 0, times: [], foul: false, rt: null, lift: 0, vl: 0, sq: 1, seed: p.seed }));
+    const fx = new FX();
+    const winners = []; // colour of each round's winner (or null)
     let round = 0;
     let phase = 'wait'; // wait → go → show
-    let t = 0;
-    let goAt = 0;
-    let showT = 0;
+    let t = 0, goAt = 0, showT = 0, phaseT = 0, total = 0;
+    let fakeAt = -1, fakeWord = '', fakePlayed = false;
     let winner = null;
     let ended = false;
+    let lay = null;
 
     function newRound() {
       round++;
       phase = 'wait';
-      t = 0;
-      goAt = 1.5 + Math.random() * 3;
+      t = 0; phaseT = 0;
+      goAt = 2 + Math.random() * 3;
+      fakeAt = goAt > 2.8 && Math.random() < 0.6 ? 0.8 + Math.random() * (goAt - 2) : -1;
+      fakeWord = FAKES[(Math.random() * FAKES.length) | 0];
+      fakePlayed = false;
       winner = null;
       for (const s of st) { s.foul = false; s.rt = null; }
     }
 
-    function toShow() { phase = 'show'; showT = 0; }
+    function toShow() {
+      phase = 'show'; showT = 0; phaseT = 0;
+      if (winner) {
+        winners.push(winner.p.color);
+        sfx.bigCoin();
+        const i = st.indexOf(winner);
+        if (lay) fx.sparkle(lay.xs[i], lay.floor - 80, winner.p.color, 18);
+      } else {
+        winners.push(null);
+      }
+    }
 
     function end() {
       if (ended) return;
       ended = true;
       const avg = s => (s.times.length ? s.times.reduce((a, b) => a + b, 0) / s.times.length : Infinity);
       const ranked = [...st].sort((a, b) => b.wins - a.wins || avg(a) - avg(b));
-      api.finish(
-        ranked.map(s => ({
-          id: s.p.id,
-          label: `${s.wins} ronda${s.wins === 1 ? '' : 's'}` + (s.times.length ? ` · media ${Math.round(avg(s) * 1000)} ms` : ''),
-        })),
-      );
+      api.finish(ranked.map(s => ({
+        id: s.p.id,
+        label: `${s.wins} ronda${s.wins === 1 ? '' : 's'}` + (s.times.length ? ` · ${Math.round(avg(s) * 1000)} ms` : ''),
+      })));
     }
+
+    const inFake = () => phase === 'wait' && fakeAt > 0 && t >= fakeAt && t < fakeAt + 0.7;
 
     newRound();
 
     return {
       input(pid, msg) {
         if (msg.k !== 'tap') return;
-        const s = st.find(s => s.p.id === pid);
+        const i = st.findIndex(s => s.p.id === pid);
+        const s = st[i];
         if (!s) return;
         if (phase === 'wait') {
           if (!s.foul) {
             s.foul = true;
+            s.vl = 200;
+            sfx.fail();
             api.sendTo(pid, { t: 'vibrate', ms: 250 });
+            if (lay) fx.pop(lay.xs[i], lay.floor - lay.r * 3.2, '¡Uy!', { fill: '#ff8a80', size: 34 });
           }
         } else if (phase === 'go') {
           if (s.foul || s.rt !== null) return;
           s.rt = t - goAt;
           s.times.push(s.rt);
+          s.vl = 420; s.sq = 1.25;
+          sfx.step();
+          if (lay) fx.pop(lay.xs[i], lay.floor - lay.r * 3.2, `${Math.round(s.rt * 1000)} ms`, { fill: s.p.color, size: 30 });
           if (!winner) { winner = s; s.wins++; api.sendTo(pid, { t: 'vibrate', ms: 80 }); }
           if (st.every(x => x.foul || x.rt !== null)) toShow();
         }
@@ -71,15 +99,25 @@ export default {
       },
 
       update(dt) {
-        t += dt;
-        if (phase === 'wait' && t >= goAt) {
-          if (st.every(s => s.foul)) toShow();
-          else phase = 'go';
+        t += dt; phaseT += dt; total += dt;
+        fx.update(dt);
+        for (const s of st) {
+          s.vl -= 2000 * dt;
+          s.lift += s.vl * dt;
+          if (s.lift <= 0) { if (s.vl < -200) s.sq = 0.8; s.lift = 0; s.vl = 0; }
+          s.sq += (1 - s.sq) * Math.min(1, dt * 12);
+        }
+        if (phase === 'wait') {
+          if (inFake() && !fakePlayed) { fakePlayed = true; sfx.fake(); }
+          if (t >= goAt) {
+            if (st.every(s => s.foul)) toShow();
+            else { phase = 'go'; phaseT = 0; sfx.go(); fx.flash('#fff', 0.2); fx.shake(8, 0.25); }
+          }
         } else if (phase === 'go' && t - goAt > 2) {
           toShow();
         } else if (phase === 'show') {
           showT += dt;
-          if (showT > 2.2) {
+          if (showT > 2.4) {
             if (round >= ROUNDS) end();
             else newRound();
           }
@@ -87,39 +125,99 @@ export default {
       },
 
       draw(g, w, h) {
-        const bg = phase === 'wait' ? '#c0392b' : phase === 'go' ? '#1fa463' : '#1b1e27';
-        g.fillStyle = bg;
-        g.fillRect(0, 0, w, h);
-        text(g, `⚡ Reflejos · Ronda ${round}/${ROUNDS}`, 32, 44, 34, '#fff', 'left');
+        const [ox, oy] = fx.offset();
+        g.save();
+        g.translate(ox, oy);
+        const fake = inFake();
+        const [a, b, speed] = phase === 'go' ? ['#2ecc71', '#27b863', 1.6] : fake ? ['#ffd34d', '#ffc21a', 0.6] : phase === 'wait' ? ['#ff5a5f', '#f04a50', 0.15] : ['#7b6cff', '#6a5af0', 0.3];
+        const cx = w / 2, cy = h * 0.36;
+        sunburst(g, cx, cy, Math.hypot(w, h), 20, a, b, total * speed);
 
-        const cy = h * 0.38;
-        if (phase === 'wait') {
-          text(g, 'Espera…', w / 2, cy, Math.min(160, w / 7));
-          text(g, 'No toques todavía', w / 2, cy + 110, 36, '#ffd9d4');
+        // sign
+        const sw = Math.min(w * 0.7, 760), sh = Math.min(h * 0.28, 210);
+        let sScale = 1, sRot = 0, label = '', sub = '', fill = '#fff', textCol = INK;
+        if (phase === 'wait' && !fake) {
+          label = 'Espera…'; sub = 'No toques todavía';
+          sRot = Math.sin(total * 2) * 0.02;
+          sScale = 1 + Math.sin(total * 4) * 0.015;
+        } else if (fake) {
+          label = fakeWord; sub = '¡Eso no es TOCA!';
+          sScale = ease.outBack(clamp01((t - fakeAt) / 0.25));
+          fill = '#fff6d6';
         } else if (phase === 'go') {
-          text(g, '¡TOCA!', w / 2, cy, Math.min(200, w / 5.5));
+          label = '¡TOCA!'; textCol = '#1f9d55';
+          sScale = ease.outBack(clamp01(phaseT / 0.25)) * (1 + Math.sin(total * 18) * 0.03);
         } else if (winner) {
-          text(g, `Gana ${winner.p.name}`, w / 2, cy - 30, Math.min(110, w / 10), winner.p.color);
-          text(g, `${Math.round(winner.rt * 1000)} ms`, w / 2, cy + 70, 56);
+          label = `¡${winner.p.name}!`; sub = `${Math.round(winner.rt * 1000)} ms · gana la ronda`;
+          textCol = winner.p.color;
+          sScale = ease.outBack(clamp01(phaseT / 0.3));
         } else {
-          text(g, 'Todos se adelantaron 🙈', w / 2, cy, Math.min(90, w / 14));
+          label = 'Todos se adelantaron 🙈'; sub = 'Nadie gana esta ronda';
+          sScale = ease.outBack(clamp01(phaseT / 0.3));
         }
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(sRot);
+        g.scale(sScale, sScale);
+        panel(g, -sw / 2, -sh / 2, sw, sh, 36, fill, 10);
+        text(g, label, 0, sub ? -sh * 0.12 : 0, sh * 0.42, { fill: textCol, stroke: textCol === INK ? null : INK, maxW: sw - 60, line: 10 });
+        if (sub) text(g, sub, 0, sh * 0.27, sh * 0.13, { fill: '#6b6b80', stroke: null, weight: 600, maxW: sw - 60 });
+        g.restore();
 
-        // player chips
-        const n = st.length;
-        const cw = Math.min(220, (w - 40) / Math.max(1, n));
-        const y = h * 0.78;
+        // stage floor
+        const floor = h * 0.86;
+        g.fillStyle = '#c98a4b';
+        g.fillRect(-20, floor - 10, w + 40, h - floor + 40);
+        g.fillStyle = '#b77a3f';
+        for (let x = -20; x < w + 20; x += 90) g.fillRect(x, floor - 10, 4, h - floor + 40);
+        g.fillStyle = INK;
+        g.fillRect(-20, floor - 14, w + 40, 6);
+
+        // players
+        const n = Math.max(1, st.length);
+        const slot = Math.min(200, (w - 60) / n);
+        const r = Math.min(44, slot * 0.28);
+        const xs = st.map((_, i) => w / 2 + (i - (n - 1) / 2) * slot);
+        lay = { xs, floor, r };
         st.forEach((s, i) => {
-          const x = w / 2 + (i - (n - 1) / 2) * cw;
-          g.fillStyle = 'rgba(0,0,0,.25)';
-          roundRect(g, x - cw / 2 + 8, y - 70, cw - 16, 170, 18);
-          g.fill();
-          avatar(g, x, y - 20, 30, s.p.color, initial(s.p.name), s.foul ? 0.4 : 1);
-          text(g, s.p.name, x, y + 28, 24, '#fff');
-          const status = s.foul ? '¡Antes de tiempo!' : s.rt !== null ? `${Math.round(s.rt * 1000)} ms` : '';
-          text(g, status, x, y + 58, 20, s.foul ? '#ffb3a7' : '#e8ffe9', 'center', 700);
-          text(g, '🏆'.repeat(s.wins) || '·', x, y + 86, 18);
+          const x = xs[i];
+          const isWin = phase === 'show' && winner === s;
+          if (isWin) {
+            g.fillStyle = 'rgba(255,255,220,.35)';
+            g.beginPath();
+            const y0 = cy + sh / 2 + 16; // start under the sign
+            g.moveTo(x - 24, y0); g.lineTo(x + 24, y0); g.lineTo(x + r * 2.2, floor); g.lineTo(x - r * 2.2, floor);
+            g.fill();
+          }
+          const shake = phase === 'wait' && !s.foul ? Math.sin(total * 40 + i) * 1.2 : 0;
+          drawBuddy(g, x + shake, floor - 6, r, s.p.color, {
+            t: total, seed: s.seed, style: s.p.style, lift: s.lift + (isWin ? Math.abs(Math.sin(total * 7)) * r * 0.5 : 0), sq: s.sq,
+            mood: s.foul ? 'dizzy' : isWin ? 'win' : s.rt !== null ? 'happy' : 'focus', alpha: s.foul ? 0.65 : 1, crown: isWin,
+          });
+          if (s.foul) drawDizzy(g, x, floor - 6 - r * 2.3, r, total);
+          text(g, s.p.name, x, floor + 34, Math.min(24, slot * 0.16), { fill: s.p.color, maxW: slot - 10 });
+          text(g, '🏆'.repeat(s.wins), x, floor + 62, 16, { stroke: null });
         });
+
+        fx.draw(g);
+        g.restore();
+
+        // HUD: round dots
+        badge(g, 24, 40, '⚡ Reflejos', 26);
+        const dotsW = ROUNDS * 34;
+        panel(g, w / 2 - dotsW / 2 - 14, 18, dotsW + 28, 44, 22, '#fff', 5);
+        for (let i = 0; i < ROUNDS; i++) {
+          const x = w / 2 - dotsW / 2 + 17 + i * 34;
+          g.beginPath();
+          g.arc(x, 40, 11, 0, Math.PI * 2);
+          g.fillStyle = winners[i] || (i === round - 1 ? '#ffe9a8' : '#e4e4ee');
+          g.fill();
+          g.lineWidth = 3;
+          g.strokeStyle = INK;
+          g.stroke();
+        }
+        badge(g, w - 24, 40, `Ronda ${round}/${ROUNDS}`, 24, { align: 'right', fill: '#ffd34d' });
+        fx.drawFlash(g, w, h);
       },
     };
   },

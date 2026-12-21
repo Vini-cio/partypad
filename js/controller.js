@@ -1,6 +1,7 @@
 // The phone: joins a room and works as a controller. It never runs game logic,
 // it only shows the screen the TV asks for and sends taps / joystick moves back.
 import { PREFIX, send, clamp } from './net.js';
+import { drawBuddy } from './games/buddy.js';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -17,6 +18,8 @@ let conn = null;
 let attempt = 0;
 let joinCode = '';
 let joinName = '';
+let me = null; // { color, style, seed }
+let mood = 'happy';
 
 // ---------------------------------------------------------------- views
 
@@ -25,6 +28,7 @@ function view(id) {
 }
 
 function showMsg(text, sub = '', retry = false) {
+  mood = retry ? 'sad' : 'happy';
   $('#msgText').textContent = text;
   $('#msgSub').textContent = sub;
   $('#retryBox').classList.toggle('hidden', !retry);
@@ -72,6 +76,7 @@ function onData(msg) {
   switch (msg.t) {
     case 'welcome':
       document.documentElement.style.setProperty('--me', msg.color);
+      me = { color: msg.color, style: msg.style || 0, seed: msg.seed || 0 };
       $('#meName').textContent = msg.name;
       history.replaceState(null, '', `?c=${msg.code}`);
       break;
@@ -92,9 +97,10 @@ function render(m) {
   stickReset();
   switch (m.screen) {
     case 'lobby':
+      mood = 'happy';
       if (m.leader) {
         $('#lobbyText').textContent = 'Eres el anfitrión 👑 Elige un juego:';
-        $('#gamePick').innerHTML = m.games.map(g => `<button data-game="${g.id}">${g.emoji} ${esc(g.name)}</button>`).join('');
+        $('#gamePick').innerHTML = m.games.map(g => `<button data-game="${g.id}" style="--c:${g.color || '#fff'}"><span class="gi">${g.emoji}</span>${esc(g.name)}</button>`).join('');
       } else {
         $('#lobbyText').textContent = `Esperando a que ${m.leaderName} elija un juego…`;
         $('#gamePick').innerHTML = '';
@@ -105,7 +111,7 @@ function render(m) {
       showMsg(m.text, m.sub || '');
       break;
     case 'tap':
-      $('#tapBtn').textContent = m.label || '¡TOCA!';
+      $('#tapLabel').textContent = m.label || '¡TOCA!';
       view('tap');
       break;
     case 'stick':
@@ -115,6 +121,7 @@ function render(m) {
       break;
     case 'results': {
       const medal = ['🥇', '🥈', '🥉'][m.rank - 1];
+      mood = m.rank === 1 ? 'win' : m.rank && m.rank > Math.ceil(m.of / 2) ? 'sad' : 'happy';
       $('#resRank').textContent = m.rank ? `${medal || ''} ${m.rank}º de ${m.of}` : 'Fin de la partida';
       $('#resLabel').textContent = m.rank ? `${m.label} · +${m.pts} pts` : '';
       $('#resLeader').classList.toggle('hidden', !m.leader);
@@ -228,6 +235,27 @@ $('#aBtn').addEventListener('pointerdown', e => {
   send(conn, { t: 'in', k: 'a' });
   navigator.vibrate?.(20);
 });
+
+// ---------------------------------------------------------------- my buddy
+
+function animateBuddy(now) {
+  const t = now / 1000;
+  const c = document.querySelector('.view:not(.hidden) .me-buddy');
+  if (c) {
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    if (me) {
+      const hop = mood === 'sad' ? 0 : Math.max(0, Math.sin(t * (mood === 'win' ? 6 : 3))) ** (mood === 'win' ? 1 : 6);
+      drawBuddy(g, 120, 200, 70, me.color, {
+        t, seed: me.seed, style: me.style, mood: mood === 'win' ? 'win' : mood, crown: mood === 'win',
+        lift: hop * (mood === 'win' ? 40 : 26), sq: 1 + Math.sin(t * 4) * 0.03, lookX: Math.sin(t * 0.8) * 0.6, lookY: 0.2,
+      });
+    }
+    c.classList.toggle('hidden', !me);
+  }
+  requestAnimationFrame(animateBuddy);
+}
+requestAnimationFrame(animateBuddy);
 
 // ---------------------------------------------------------------- keep the screen on
 
