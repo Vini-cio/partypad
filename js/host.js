@@ -3,13 +3,18 @@
 import { PREFIX, MAX_PLAYERS, COLORS, randomCode, send } from './net.js';
 import { unlockAudio, audioReady, soundOn, setSound, sfx } from './audio.js';
 import { drawBuddy } from './games/buddy.js';
+import { Snow } from './games/fx.js';
+import { XMAS } from './theme.js';
 import { text, panel, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
 import { createResults } from './results.js';
 import tapRace from './games/tapRace.js';
 import reflex from './games/reflex.js';
 import stars from './games/stars.js';
+import gifts from './games/gifts.js';
+import drawGuess from './games/drawGuess.js';
+import impostor from './games/impostor.js';
 
-const GAMES = [tapRace, reflex, stars];
+const GAMES = [drawGuess, impostor, gifts, tapRace, reflex, stars];
 const COUNTDOWN = 3;
 const RESULTS_TIMEOUT = 30000;
 const GRACE = 15000; // a phone that drops (reload, wifi blip) keeps its place this long
@@ -21,6 +26,8 @@ let code = '';
 let mode = 'lobby'; // lobby | game | results
 let current = null; // { def, inst, phase, t, goT, ids, ended, results, scene }
 let resultsTimer = null;
+const snow = new Snow(70, 0.75); // over the games at Christmas
+const lobbySnow = new Snow(110, 0.9);
 
 // ---------------------------------------------------------------- room
 
@@ -107,6 +114,7 @@ function join(conn, msg) {
     if (p.conn && p.conn !== conn) try { p.conn.close(); } catch {}
     p.conn = conn;
     p.name = name;
+    setPhoto(p, msg.photo);
   } else {
     if (players.size >= MAX_PLAYERS) {
       send(conn, { t: 'full' });
@@ -116,6 +124,7 @@ function join(conn, msg) {
     const used = new Set([...players.values()].map(p => p.color));
     const color = COLORS.find(c => !used.has(c)) || COLORS[0];
     p = { pid, name, color, style: COLORS.indexOf(color), seed: seedOf(pid), conn, score: 0, joinedAt: Date.now() };
+    setPhoto(p, msg.photo);
     players.set(pid, p);
     sfx.join();
   }
@@ -124,6 +133,19 @@ function join(conn, msg) {
   if (mode === 'game') send(conn, screenFor(p));
   else pushScreens();
   return pid;
+}
+
+// The photo comes from the phone as a small JPEG data URL; it lives only in memory here.
+function setPhoto(p, data) {
+  if (typeof data !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 90000) {
+    if (data === null || data === '') { p.photo = null; p.img = null; }
+    return;
+  }
+  if (p.photo === data) return;
+  p.photo = data;
+  const img = new Image();
+  img.src = data;
+  p.img = img;
 }
 
 // The connection dropped: keep the player for a while in case the phone comes back.
@@ -164,7 +186,8 @@ function onMessage(p, msg) {
   }
 }
 
-const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color }));
+const online = () => [...players.values()].filter(p => p.conn);
+const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, min: g.minPlayers || 1 }));
 
 // What each phone should be showing right now.
 function screenFor(p) {
@@ -175,6 +198,8 @@ function screenFor(p) {
   if (mode === 'game') {
     if (!current.ids.has(p.pid)) return { t: 'screen', screen: 'msg', text: 'Partida en curso', sub: 'Entrarás en la siguiente 🙌' };
     if (current.phase === 'countdown') return { t: 'screen', screen: 'msg', text: '¡Prepárate!', sub: `${current.def.emoji} ${current.def.name}`, look: true };
+    const custom = current.inst.screenFor?.(p.pid);
+    if (custom) return custom;
     const d = current.def;
     return { t: 'screen', screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint };
   }
@@ -195,10 +220,15 @@ function pushScreens() {
 
 function startGame(id) {
   const def = GAMES.find(g => g.id === id);
-  const online = [...players.values()].filter(p => p.conn);
-  if (!def || online.length === 0) return;
+  const on = online();
+  if (!def || on.length === 0) return;
+  if (on.length < (def.minPlayers || 1)) {
+    const lead = leader();
+    send(lead?.conn, { t: 'toast', text: `${def.name}: hacen falta ${def.minPlayers} jugadores`, kind: 'no' });
+    return;
+  }
   clearTimeout(resultsTimer);
-  const list = online.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed }));
+  const list = on.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed, img: p.img }));
   current = { def, phase: 'countdown', t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
     players: list,
@@ -217,16 +247,23 @@ function finishGame(ranking) {
   current.ended = true;
   const present = ranking.filter(r => players.has(r.id));
   const n = present.length;
-  current.results = present.map((r, i) => {
-    const pts = n - i;
-    players.get(r.id).score += pts;
-    return { ...r, rank: i + 1, pts };
+  // Points: a game may give its own (r.pts); otherwise 1st gets n, 2nd n-1…
+  // Equal r.score (if the game reports one) means a tie: same points and place.
+  current.results = [];
+  present.forEach((r, i) => {
+    const prev = current.results[i - 1];
+    const tie = prev && Number.isFinite(r.score) && r.score === prev.score;
+    current.results.push({ ...r, pts: Number.isFinite(r.pts) ? r.pts : tie ? prev.pts : n - i });
+  });
+  current.results.forEach((r, i, all) => {
+    r.rank = i > 0 && all[i - 1].pts === r.pts ? all[i - 1].rank : i + 1;
+    players.get(r.id).score += r.pts;
   });
   current.scene = createResults({ def: current.def, results: current.results, players });
   mode = 'results';
   $('#backBtn').classList.remove('hidden');
   pushScreens();
-  sfx.fanfare();
+  if (XMAS) sfx.jingle(); else sfx.fanfare();
   resultsTimer = setTimeout(toLobby, RESULTS_TIMEOUT);
 }
 
@@ -263,12 +300,16 @@ function renderLobby() {
     </li>`).join('');
   for (let i = sorted.length; i < MAX_PLAYERS; i++) html += `<li class="slot empty"><span class="q">?</span><span class="name">Libre</span></li>`;
   $('#players').innerHTML = html;
+  const nOn = online().length;
+  const ctl = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' };
   $('#games').innerHTML = GAMES.map(g => `
-    <button class="game" data-id="${g.id}" style="--c:${g.color}" ${players.size ? '' : 'disabled'}>
+    <button class="game" data-id="${g.id}" style="--c:${g.color}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
       <span class="band"><span class="emoji">${g.emoji}</span></span>
-      <span class="gname">${esc(g.name)}</span>
-      <span class="gdesc">${esc(g.desc)}</span>
-      <span class="gctl">${g.controls === 'stick' ? '🕹️ Joystick' : '👆 Botón'}</span>
+      <span class="gbody">
+        <span class="gname">${esc(g.name)}</span>
+        <span class="gdesc">${esc(g.desc)}</span>
+        <span class="gctl">${ctl[g.controls] || ''}${g.minPlayers > 1 ? ` · mín. ${g.minPlayers}` : ''}</span>
+      </span>
     </button>`).join('');
   $('#hint').innerHTML = lead
     ? `<b style="color:${lead.color}">${esc(lead.name)}</b> 👑 elige el juego desde su móvil`
@@ -284,11 +325,23 @@ function drawLobbyBuddies(time) {
     g.clearRect(0, 0, c.width, c.height);
     const hop = Math.max(0, Math.sin(time * 3 + p.seed)) ** 6;
     drawBuddy(g, 80, 138, 46, p.color, {
-      t: time, seed: p.seed, style: p.style, lift: hop * 22, sq: 1 + Math.sin(time * 4 + p.seed) * 0.03 - hop * 0.04,
+      t: time, seed: p.seed, style: p.style, img: p.img, lift: hop * 22, sq: 1 + Math.sin(time * 4 + p.seed) * 0.03 - hop * 0.04,
       mood: p.conn ? (hop > 0.5 ? 'win' : 'happy') : 'sad', alpha: p.conn ? 1 : 0.45, crown: p === lead,
       lookX: Math.sin(time * 0.7 + p.seed), lookY: 0.2,
     });
   }
+}
+
+const snowCanvas = $('#snowfx');
+function drawLobbySnow(dt) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = innerWidth, h = innerHeight;
+  if (snowCanvas.width !== Math.round(w * dpr)) { snowCanvas.width = Math.round(w * dpr); snowCanvas.height = Math.round(h * dpr); }
+  const sg = snowCanvas.getContext('2d');
+  sg.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sg.clearRect(0, 0, w, h);
+  lobbySnow.update(dt);
+  lobbySnow.draw(sg, w, h);
 }
 
 function updateSoundBtn() {
@@ -369,7 +422,11 @@ function frame(now) {
   last = now;
   const time = now / 1000;
 
-  if (mode === 'lobby') drawLobbyBuddies(time);
+  document.body.classList.toggle('playing', mode !== 'lobby');
+  if (mode === 'lobby') {
+    drawLobbyBuddies(time);
+    if (XMAS) drawLobbySnow(dt);
+  }
 
   if (mode === 'game' && current) {
     if (current.phase === 'countdown') {
@@ -397,6 +454,10 @@ function frame(now) {
   } else if (mode === 'results' && current?.scene) {
     current.scene.update(dt);
     current.scene.draw(g, cw, ch);
+  }
+  if (XMAS && mode !== 'lobby' && current && current.def.snow !== false) {
+    snow.update(dt);
+    snow.draw(g, cw, ch);
   }
   if (mode !== 'lobby') text(g, `Sala ${code}`, cw - 20, ch - 22, 18, { align: 'right', fill: '#fff' });
   requestAnimationFrame(frame);

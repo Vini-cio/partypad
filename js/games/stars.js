@@ -3,6 +3,7 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
+import { XMAS } from '../theme.js';
 
 const W = 1600; // arena size in world units
 const H = 900;
@@ -56,7 +57,7 @@ export default {
     function end() {
       if (ended) return;
       ended = true;
-      api.finish([...blobs].sort((a, b) => b.stars - a.stars).map(b => ({ id: b.p.id, label: `${b.stars} ⭐` })));
+      api.finish([...blobs].sort((a, b) => b.stars - a.stars).map(b => ({ id: b.p.id, score: b.stars, label: `${b.stars} ⭐` })));
     }
 
     return {
@@ -175,7 +176,7 @@ export default {
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ox, oy);
-        g.fillStyle = '#4fb85c';
+        g.fillStyle = XMAS ? '#2a7a52' : '#4fb85c';
         g.fillRect(-20, -20, w + 40, h + 40);
 
         const head = 84;
@@ -202,11 +203,24 @@ export default {
         g.clip();
         for (let x = 0; x < W; x += 100) {
           for (let y = 0; y < H; y += 100) {
-            g.fillStyle = (x / 100 + y / 100) % 2 ? '#7bd46f' : '#6cc862';
+            g.fillStyle = XMAS ? ((x / 100 + y / 100) % 2 ? '#f4f9ff' : '#e2eef9') : (x / 100 + y / 100) % 2 ? '#7bd46f' : '#6cc862';
             g.fillRect(x, y, 100, 100);
           }
         }
         for (const f of flowers) {
+          if (XMAS) { // holly: two leaves and red berries
+            g.fillStyle = '#2f8a57';
+            g.beginPath();
+            g.ellipse(f.x - 7 * f.s, f.y, 9 * f.s, 4 * f.s, -0.4, 0, Math.PI * 2);
+            g.ellipse(f.x + 7 * f.s, f.y, 9 * f.s, 4 * f.s, 0.4, 0, Math.PI * 2);
+            g.fill();
+            g.fillStyle = '#e8283b';
+            g.beginPath();
+            g.arc(f.x - 2 * f.s, f.y - 3 * f.s, 3.5 * f.s, 0, Math.PI * 2);
+            g.arc(f.x + 3 * f.s, f.y - 2 * f.s, 3.5 * f.s, 0, Math.PI * 2);
+            g.fill();
+            continue;
+          }
           g.fillStyle = f.c;
           for (let k = 0; k < 5; k++) {
             const a = (k * Math.PI * 2) / 5;
@@ -262,7 +276,7 @@ export default {
           g.globalAlpha = 1;
           const moving = Math.hypot(b.vx, b.vy) > 40;
           drawBuddy(g, b.x, b.y, R, b.p.color, {
-            t, seed: b.seed, style: b.p.style, lookX: b.dx, lookY: b.dy * 0.6,
+            t, seed: b.seed, style: b.p.style, img: b.p.img, lookX: b.dx, lookY: b.dy * 0.6,
             walk: moving ? b.walk : 0, lift: b.bounce * 8, sq: b.dashT > 0 ? 0.82 : 1 + b.bounce * 0.05,
             tilt: b.dashT > 0 ? b.dx * 0.35 : b.vx / 4000, mood: b.stun > 0 ? 'dizzy' : b.dashT > 0 ? 'focus' : 'happy',
             crown: b.stars === leaderStars && b.stars > 0,

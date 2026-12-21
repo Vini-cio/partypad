@@ -14,6 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body class="pad">
+  <canvas id="snowfx" class="snowfx"></canvas>
   <div id="join" class="view">
     <h1 class="logo small">
       <span style="--i:0;--c:#ff5a5f">P</span><span style="--i:1;--c:#ff8c42">a</span><span style="--i:2;--c:#ffcc00">r</span><span style="--i:3;--c:#2ecc71">t</span><span style="--i:4;--c:#3fa7ff">y</span><span style="--i:5;--c:#b46bff">P</span><span style="--i:6;--c:#ff6fb5">a</span><span style="--i:7;--c:#00d1c1">d</span>
@@ -25,6 +26,17 @@
       <label>Tu nombre
         <input id="nameIn" maxlength="14" placeholder="¿Cómo te llamas?" />
       </label>
+      <div class="photo-row">
+        <div id="photoPrev" class="photo-prev">🙂</div>
+        <div class="photo-btns">
+          <span class="photo-title">Tu foto <small>(opcional)</small></span>
+          <div class="photo-actions">
+            <label class="mini">📷 Cámara<input id="camIn" type="file" accept="image/*" capture="user" hidden /></label>
+            <label class="mini">🖼️ Galería<input id="galIn" type="file" accept="image/*" hidden /></label>
+          </div>
+          <button type="button" id="photoDel" class="link hidden">Quitar foto</button>
+        </div>
+      </div>
       <button type="submit" class="primary">¡A jugar!</button>
     </form>
     <p id="joinErr" class="err"></p>
@@ -59,6 +71,49 @@
     <button id="aBtn" class="abtn">A</button>
   </div>
 
+  <div id="draw" class="view hidden">
+    <div class="draw-top">
+      <span class="draw-label">Dibuja:</span>
+      <b id="drawWord" class="draw-word"></b>
+      <span id="drawTime" class="draw-time"></span>
+    </div>
+    <div id="boardWrap" class="board-wrap"><canvas id="drawCanvas" class="board"></canvas></div>
+    <div id="palette" class="palette"></div>
+    <div id="sizes" class="sizes">
+      <button data-s="0">•</button><button data-s="1" class="on">●</button><button data-s="2">⬤</button>
+      <button id="undoBtn">↩️</button><button id="clearBtn">🗑️</button>
+    </div>
+  </div>
+
+  <div id="guess" class="view hidden">
+    <div id="guessPrompt" class="big mid"></div>
+    <p id="guessHint" class="sub"></p>
+    <form id="guessForm" class="card guess-form" autocomplete="off">
+      <input id="guessIn" maxlength="40" placeholder="Escribe tu respuesta" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <button type="submit" class="primary">Enviar</button>
+    </form>
+    <ul id="guessLog" class="guess-log"></ul>
+  </div>
+
+  <div id="card" class="view hidden">
+    <div id="cardTitle" class="big mid"></div>
+    <div id="cardBox" class="secret">
+      <div class="secret-cover">🎁<span>Mantén pulsado para ver tu carta</span></div>
+      <div class="secret-inner">
+        <div id="cardLabel" class="secret-label"></div>
+        <div id="cardWord" class="secret-word"></div>
+        <div id="cardSub" class="secret-sub"></div>
+      </div>
+    </div>
+    <p id="cardNote" class="sub"></p>
+    <button id="cardBtn" class="primary hidden"></button>
+  </div>
+
+  <div id="vote" class="view hidden">
+    <div id="voteTitle" class="big mid"></div>
+    <div id="voteList" class="vote-list"></div>
+  </div>
+
   <div id="results" class="view hidden">
     <canvas class="me-buddy" width="240" height="220"></canvas>
     <div id="resRank" class="big"></div>
@@ -69,6 +124,8 @@
     </div>
     <p id="resWait" class="sub"></p>
   </div>
+
+  <div id="toast" class="toast"></div>
 
   <script type="module" src="js/controller.js"></script>
 </body>

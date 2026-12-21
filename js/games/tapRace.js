@@ -2,6 +2,12 @@ import { text, badge, cloud, shade, rng, INK, panel } from './gfx.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
+import { XMAS } from '../theme.js';
+
+// Winter colours at Christmas
+const C = XMAS
+  ? { sky: ['#8fc9f2', '#e6f4ff'], hills: [['#f4f9ff', 26, 0.006, 0], ['#dcecf9', 18, 0.011, 60]], track: '#eef6fd', lanes: ['#e4f0fa', '#f4f9fe'], line: 'rgba(120,160,200,.6)', start: '#e8283b' }
+  : { sky: ['#6fd0ff', '#d4f4ff'], hills: [['#8be08f', 26, 0.006, 0], ['#5cc46a', 18, 0.011, 60]], track: '#e9a25b', lanes: ['#e3964b', '#eaa863'], line: 'rgba(255,255,255,.7)', start: '#fff' };
 
 const GOAL = 60; // taps to reach the finish line
 const MAX_TIME = 40; // seconds
@@ -103,8 +109,8 @@ export default {
 
         // sky, sun, clouds
         const sky = g.createLinearGradient(0, 0, 0, h * 0.5);
-        sky.addColorStop(0, '#6fd0ff');
-        sky.addColorStop(1, '#d4f4ff');
+        sky.addColorStop(0, C.sky[0]);
+        sky.addColorStop(1, C.sky[1]);
         g.fillStyle = sky;
         g.fillRect(-20, -20, w + 40, h + 40);
         const sx = w * 0.82, sy = h * 0.13;
@@ -130,7 +136,7 @@ export default {
 
         // hills (two layers)
         const hillY = h * 0.34;
-        for (const [col, amp, f, off] of [['#8be08f', 26, 0.006, 0], ['#5cc46a', 18, 0.011, 60]]) {
+        for (const [col, amp, f, off] of C.hills) {
           g.beginPath();
           g.moveTo(-20, h);
           for (let x = -20; x <= w + 20; x += 20) g.lineTo(x, hillY + off * 0.4 - Math.sin(x * f + off) * amp - 10);
@@ -142,6 +148,26 @@ export default {
           g.strokeStyle = shade(col, -0.35);
           g.stroke();
         }
+        if (XMAS) { // a row of pine trees on the hills
+          for (let k = 0; k < 14; k++) {
+            const x = (k / 13) * w + Math.sin(k * 7) * 30, y = hillY + 34 - Math.sin(x * 0.011 + 60) * 18;
+            const s = 0.8 + ((k * 13) % 5) / 10;
+            g.fillStyle = '#2f8a57';
+            g.strokeStyle = INK;
+            g.lineWidth = 3;
+            for (let l = 0; l < 3; l++) {
+              g.beginPath();
+              g.moveTo(x - (26 - l * 6) * s, y - l * 18 * s);
+              g.lineTo(x, y - (34 + l * 18) * s);
+              g.lineTo(x + (26 - l * 6) * s, y - l * 18 * s);
+              g.closePath();
+              g.fill();
+              g.stroke();
+            }
+            g.fillStyle = '#fff';
+            g.beginPath(); g.arc(x, y - 70 * s, 5 * s, 0, Math.PI * 2); g.fill();
+          }
+        }
 
         // track
         const n = Math.max(1, runners.length);
@@ -150,21 +176,21 @@ export default {
         const top = trackTop + (h - trackTop - 24 - laneH * n) / 2;
         const startX = w * 0.17, endX = w * 0.9;
         lay = { top, laneH, startX, endX };
-        panel(g, 12, top - 10, w - 24, laneH * n + 20, 26, '#e9a25b', 6);
+        panel(g, 12, top - 10, w - 24, laneH * n + 20, 26, C.track, 6);
         runners.forEach((r, i) => {
           const y0 = top + i * laneH;
-          g.fillStyle = i % 2 ? '#e3964b' : '#eaa863';
+          g.fillStyle = C.lanes[i % 2];
           g.fillRect(16, y0 + 2, w - 32, laneH - 4);
           if (i > 0) {
             g.setLineDash([24, 18]);
-            g.strokeStyle = 'rgba(255,255,255,.7)';
+            g.strokeStyle = C.line;
             g.lineWidth = 4;
             g.beginPath(); g.moveTo(20, y0); g.lineTo(w - 20, y0); g.stroke();
             g.setLineDash([]);
           }
         });
         // start and finish lines
-        g.fillStyle = '#fff';
+        g.fillStyle = C.start;
         g.fillRect(startX - 3, top, 6, laneH * n);
         const sq = Math.max(8, Math.min(16, laneH / 6));
         for (let k = 0; k * sq < laneH * n; k++) {
@@ -200,7 +226,7 @@ export default {
           const done = r.finishedAt !== null;
           const place = order.indexOf(r) + 1;
           drawBuddy(g, x, y, rad, r.p.color, {
-            t, seed: r.seed, style: r.p.style, lift: done ? Math.abs(Math.sin(t * 6 + i)) * rad * 0.6 : r.lift,
+            t, seed: r.seed, style: r.p.style, img: r.p.img, lift: done ? Math.abs(Math.sin(t * 6 + i)) * rad * 0.6 : r.lift,
             sq: r.sq, walk: done ? 0 : r.walk, lookX: 1, mood: done ? 'win' : fast ? 'focus' : 'happy', tilt: fast ? 0.12 : 0,
             crown: place === 1,
           });

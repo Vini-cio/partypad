@@ -11,7 +11,7 @@ const BLOCKS = [
 
 export function createResults({ def, results, players }) {
   const fx = new FX();
-  const snap = p => ({ name: p.name, color: p.color, style: p.style, seed: p.seed, score: p.score });
+  const snap = p => ({ name: p.name, color: p.color, style: p.style, seed: p.seed, score: p.score, img: p.img });
   const entries = results.map(r => ({ ...r, p: snap(players.get(r.id)) }));
   const totals = [...players.values()]
     .map(p => ({ ...snap(p), gain: results.find(r => r.id === p.pid)?.pts || 0 }))
@@ -62,7 +62,7 @@ export function createResults({ def, results, players }) {
         const drop = 1 - ease.outCubic(clamp01((t - b.delay - 0.3) / 0.4));
         const jump = idx === 0 ? Math.abs(Math.sin(t * 5)) * r * 0.9 : Math.abs(Math.sin(t * 3 + idx)) * r * 0.15;
         drawBuddy(g, x, base - bh, r, e.p.color, {
-          t, seed: e.p.seed, style: e.p.style, lift: jump + drop * h * 0.5, mood: idx === 0 ? 'win' : 'happy',
+          t, seed: e.p.seed, style: e.p.style, img: e.p.img, lift: jump + drop * h * 0.5, mood: idx === 0 ? 'win' : 'happy',
           crown: idx === 0, sq: idx === 0 ? 1 + Math.sin(t * 10) * 0.05 : 1,
         });
         text(g, e.p.name, x, base - bh - r * 2.7 - (idx === 0 ? r * 0.9 : 0), Math.min(30, bw * 0.17), { fill: e.p.color, maxW: bw + 30 });
@@ -72,7 +72,7 @@ export function createResults({ def, results, players }) {
       // the rest of the field stands next to the podium
       entries.slice(3).forEach((e, i) => {
         const x = pw / 2 + (i % 2 ? 1 : -1) * (bw * 1.75 + Math.floor(i / 2) * r * 2.4);
-        drawBuddy(g, x, base, r * 0.7, e.p.color, { t, seed: e.p.seed, style: e.p.style, mood: 'sad' });
+        drawBuddy(g, x, base, r * 0.7, e.p.color, { t, seed: e.p.seed, style: e.p.style, img: e.p.img, mood: 'sad' });
         text(g, `${e.rank}º ${e.p.name}`, x, base - r * 2.1, 18, { fill: e.p.color });
       });
 
@@ -97,7 +97,7 @@ export function createResults({ def, results, players }) {
             g.fillRect(sx + 6, y - rowH / 2, sw - 12, rowH);
           }
           text(g, `${i + 1}`, sx + 26, y, 20, { fill: '#9a9ab0', stroke: null });
-          drawBuddy(g, sx + 62, y + rowH * 0.32, Math.min(17, rowH * 0.3), p.color, { t, seed: p.seed, style: p.style, shadow: false });
+          drawBuddy(g, sx + 62, y + rowH * 0.32, Math.min(17, rowH * 0.3), p.color, { t, seed: p.seed, style: p.style, img: p.img, shadow: false });
           text(g, p.name, sx + 92, y, Math.min(24, rowH * 0.42), { fill: INK, stroke: null, align: 'left', maxW: sw - 200 });
           const shown = Math.round(p.score - p.gain + p.gain * grow);
           text(g, String(shown), sx + sw - 24, y, Math.min(28, rowH * 0.5), { fill: INK, stroke: null, align: 'right' });

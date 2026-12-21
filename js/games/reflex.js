@@ -191,7 +191,7 @@ export default {
           }
           const shake = phase === 'wait' && !s.foul ? Math.sin(total * 40 + i) * 1.2 : 0;
           drawBuddy(g, x + shake, floor - 6, r, s.p.color, {
-            t: total, seed: s.seed, style: s.p.style, lift: s.lift + (isWin ? Math.abs(Math.sin(total * 7)) * r * 0.5 : 0), sq: s.sq,
+            t: total, seed: s.seed, style: s.p.style, img: s.p.img, lift: s.lift + (isWin ? Math.abs(Math.sin(total * 7)) * r * 0.5 : 0), sq: s.sq,
             mood: s.foul ? 'dizzy' : isWin ? 'win' : s.rt !== null ? 'happy' : 'focus', alpha: s.foul ? 0.65 : 1, crown: isWin,
           });
           if (s.foul) drawDizzy(g, x, floor - 6 - r * 2.3, r, total);

@@ -1,5 +1,6 @@
 // The players' characters: round, squishy buddies with blinking eyes and one accessory each.
 import { INK, shade, star } from './gfx.js';
+import { XMAS } from '../theme.js';
 
 export const STYLES = ['sprout', 'antenna', 'ears', 'horn', 'bow', 'tuft', 'propeller', 'bunny'];
 
@@ -14,9 +15,13 @@ export const STYLES = ['sprout', 'antenna', 'ears', 'horn', 'bow', 'tuft', 'prop
  * o.style    accessory index (see STYLES)
  * o.crown    draws a crown
  * o.tilt     rotation in radians
+ * o.img      a loaded <img> with the player's photo: it replaces the face
+ * o.hat      'santa' or null (defaults to a Santa hat at Christmas)
  */
 export function drawBuddy(g, x, y, r, color, o = {}) {
-  const { t = 0, lookX = 0, lookY = 0, sq = 1, lift = 0, walk = 0, mood = 'happy', alpha = 1, style = 0, seed = 0, crown = false, tilt = 0, shadow = true } = o;
+  const { t = 0, lookX = 0, lookY = 0, sq = 1, lift = 0, walk = 0, mood = 'happy', alpha = 1, style = 0, seed = 0, crown = false, tilt = 0, shadow = true, img = null } = o;
+  const hat = o.hat === undefined ? (XMAS ? 'santa' : null) : o.hat;
+  const photo = img && img.complete && img.naturalWidth ? img : null;
   const acc = STYLES[((style % STYLES.length) + STYLES.length) % STYLES.length];
   g.save();
   g.globalAlpha *= alpha;
@@ -89,13 +94,35 @@ export function drawBuddy(g, x, y, r, color, o = {}) {
   g.lineWidth = r * 0.1;
   g.strokeStyle = INK;
   g.stroke();
+  if (photo) {
+    // the photo, cropped to the body, inside a ring of the player's colour
+    g.save();
+    g.beginPath();
+    g.ellipse(0, cy, r * 0.84, r * 0.8, 0, 0, Math.PI * 2);
+    g.clip();
+    const s = Math.max((r * 1.7) / photo.naturalWidth, (r * 1.62) / photo.naturalHeight);
+    g.drawImage(photo, -photo.naturalWidth * s / 2, cy - photo.naturalHeight * s / 2, photo.naturalWidth * s, photo.naturalHeight * s);
+    if (mood === 'dizzy' || mood === 'sad') { g.fillStyle = 'rgba(40,40,80,.35)'; g.fillRect(-r, cy - r, r * 2, r * 2); }
+    g.restore();
+    g.beginPath();
+    g.ellipse(0, cy, r * 0.84, r * 0.8, 0, 0, Math.PI * 2);
+    g.lineWidth = r * 0.06;
+    g.strokeStyle = INK;
+    g.stroke();
+  }
   g.fillStyle = 'rgba(255,255,255,.6)';
   g.beginPath();
   g.ellipse(-r * 0.45, cy - r * 0.5, r * 0.2, r * 0.11, -0.7, 0, Math.PI * 2);
   g.fill();
 
-  // accessories on top
-  drawTopAccessory(g, acc, r, top, color, t);
+  // accessories on top (a Santa hat replaces them)
+  if (hat === 'santa') drawSantaHat(g, r, top, t);
+  else drawTopAccessory(g, acc, r, top, color, t);
+  if (photo) {
+    if (crown) drawCrown(g, 0, top - (hat ? r * 0.55 : r * 0.05), r * 0.55, t);
+    g.restore();
+    return;
+  }
 
   // face
   const fx = lookX * r * 0.14;
@@ -186,8 +213,32 @@ export function drawBuddy(g, x, y, r, color, o = {}) {
     g.stroke();
   }
 
-  if (crown) drawCrown(g, 0, top - r * 0.05, r * 0.55, t);
+  if (crown) drawCrown(g, 0, top - (hat ? r * 0.55 : r * 0.05), r * 0.55, t);
   g.restore();
+}
+
+function drawSantaHat(g, r, top, t) {
+  const sway = Math.sin(t * 2.5) * r * 0.08;
+  g.lineWidth = r * 0.08;
+  g.strokeStyle = INK;
+  g.beginPath();
+  g.moveTo(-r * 0.62, top + r * 0.32);
+  g.quadraticCurveTo(-r * 0.3, top - r * 0.75, r * 0.55 + sway, top - r * 0.5);
+  g.quadraticCurveTo(r * 0.35, top - r * 0.1, r * 0.62, top + r * 0.32);
+  g.closePath();
+  g.fillStyle = '#e8283b';
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.ellipse(0, top + r * 0.34, r * 0.72, r * 0.18, 0, 0, Math.PI * 2);
+  g.fillStyle = '#fff';
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.arc(r * 0.58 + sway, top - r * 0.5, r * 0.16, 0, Math.PI * 2);
+  g.fillStyle = '#fff';
+  g.fill();
+  g.stroke();
 }
 
 function drawTopAccessory(g, acc, r, top, color, t) {

@@ -95,4 +95,25 @@ export const sfx = {
     notes([262, 262, 262, 330, 392, 330, 392, 523], 0.11, { type: 'triangle', vol: 0.12 });
   },
   whoosh() { noise(0.35, { vol: 0.12, freq: 900 }); },
+  bells() { // sleigh bells
+    for (let i = 0; i < 6; i++) { noise(0.09, { vol: 0.07, freq: 7000, at: i * 0.07 }); tone(2093 + (i % 2) * 300, 0.08, { type: 'sine', vol: 0.03, at: i * 0.07 }); }
+  },
+  correct() { notes([659, 784, 1047, 1319], 0.07, { type: 'triangle', vol: 0.14 }); },
+  wrong() { if (limit('wrong', 120)) tone(200, 0.12, { type: 'square', vol: 0.05 }); },
+  vote() { if (limit('vote', 80)) tone(440, 0.08, { type: 'triangle', vol: 0.12, to: 660 }); },
+  reveal() { tone(110, 0.6, { type: 'sawtooth', vol: 0.08, to: 55 }); noise(0.5, { vol: 0.08, freq: 400 }); },
+  drum() { tone(150, 0.12, { type: 'sine', vol: 0.25, to: 50 }); },
+  jingle() { // "Jingle Bells" chorus (public domain, 1857) as a victory tune
+    const E = 659, G = 784, C = 523, D = 587, F = 698;
+    const song = [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4],
+      [F, 1], [F, 1], [F, 1.5], [F, 0.5], [F, 1], [E, 1], [E, 1], [E, 0.5], [E, 0.5], [E, 1], [D, 1], [D, 1], [E, 1], [D, 2], [G, 2]];
+    const beat = 0.16;
+    let at = 0;
+    for (const [f, b] of song) {
+      tone(f, Math.max(0.1, b * beat * 0.9), { vol: 0.08, at });
+      tone(f / 2, Math.max(0.1, b * beat * 0.9), { type: 'triangle', vol: 0.08, at });
+      at += b * beat;
+    }
+    for (let i = 0; i < 8; i++) noise(0.06, { vol: 0.05, freq: 7000, at: i * beat * 2 });
+  },
 };

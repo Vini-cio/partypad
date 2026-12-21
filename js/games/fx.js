@@ -130,3 +130,30 @@ export class FX {
     g.globalAlpha = 1;
   }
 }
+
+// Falling snow drawn over a scene. Flakes live in 0..1 space so they survive resizes.
+export class Snow {
+  constructor(n = 90, alpha = 0.85) {
+    this.alpha = alpha;
+    this.flakes = Array.from({ length: n }, () => ({
+      x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 3.5, v: 0.03 + Math.random() * 0.06, ph: Math.random() * 6,
+    }));
+  }
+
+  update(dt) {
+    for (const f of this.flakes) {
+      f.y += f.v * dt;
+      f.ph += dt;
+      if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+    }
+  }
+
+  draw(g, w, h) {
+    g.fillStyle = `rgba(255,255,255,${this.alpha})`;
+    for (const f of this.flakes) {
+      g.beginPath();
+      g.arc((f.x + Math.sin(f.ph) * 0.01) * w, f.y * h, f.r, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
