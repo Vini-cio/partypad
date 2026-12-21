@@ -11,7 +11,9 @@ Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin ap
 - **La tele manda**: lleva todo el estado del juego y lo dibuja en un `<canvas>`. Los móviles solo envían toques y
   joystick, y muestran la pantalla de mando que la tele les pide.
 - Si un móvil se desconecta (recarga, wifi), tiene **15 s** para volver con su color y sus puntos.
-- El primer jugador en entrar es el **anfitrión 👑** y elige los juegos desde su móvil, así no hace falta ratón en la tele.
+- **Se vota el juego**: cada uno vota desde su móvil (puede cambiar el voto). La votación dura 20 s desde el primer voto,
+  o 3 s cuando ya han votado todos; gana el más votado y, si hay empate, se sortea con una ruleta en la tele.
+  La corona 👑 la lleva quien va primero en el marcador total.
 - Estilo cartoon propio: cada jugador es un personaje redondo (con su color y accesorio) que parpadea, salta y reacciona.
   Efectos de partículas, confeti, temblor de pantalla y **sonidos chiptune sintetizados con WebAudio** (sin ficheros de audio).
   Los navegadores solo permiten sonido tras un clic o una tecla, por eso la tele muestra el botón «Activar sonido».

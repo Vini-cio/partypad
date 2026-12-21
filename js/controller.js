@@ -166,16 +166,16 @@ function render(m) {
   switch (m.screen) {
     case 'lobby':
       mood = 'happy';
-      if (m.leader) {
-        $('#lobbyText').textContent = 'Eres el anfitrión 👑 Elige un juego:';
-        $('#gamePick').innerHTML = m.games.map(g => `
-          <button data-game="${g.id}" data-min="${g.min || 1}" style="--c:${g.color || '#fff'}">
-            <span class="gi">${g.emoji}</span><span>${esc(g.name)}${g.min > 1 ? `<small>mín. ${g.min} jugadores</small>` : ''}</span>
-          </button>`).join('');
-      } else {
-        $('#lobbyText').textContent = `Esperando a que ${m.leaderName} elija un juego…`;
-        $('#gamePick').innerHTML = '';
-      }
+      $('#gamePick').innerHTML = m.games.map(g => `
+        <button data-game="${g.id}" class="${g.id === m.myVote ? 'mine' : ''}" style="--c:${g.color || '#fff'}" ${g.ok ? '' : 'disabled'}>
+          <span class="gi">${g.emoji}</span>
+          <span class="gn">${esc(g.name)}</span>
+          ${g.ok ? '' : `<small>mín. ${g.min} jugadores</small>`}
+          ${g.votes ? `<b class="gv">${g.votes}</b>` : ''}
+        </button>`).join('');
+      lobbyState = m;
+      startVoteClock(m.left);
+      if (!same) $('#lobby').scrollTop = 0;
       view('lobby');
       break;
     case 'msg':
@@ -234,9 +234,8 @@ function render(m) {
       mood = m.rank === 1 ? 'win' : m.rank && m.rank > Math.ceil(m.of / 2) ? 'sad' : 'happy';
       $('#resRank').textContent = m.rank ? `${medal || ''} ${m.rank}º de ${m.of}` : 'Fin de la partida';
       $('#resLabel').textContent = m.rank ? `${m.label} · +${m.pts} pts` : '';
-      $('#resLeader').classList.toggle('hidden', !m.leader);
-      $('#againBtn').dataset.game = m.again || '';
-      $('#resWait').textContent = m.leader ? '' : `Esperando a ${m.leaderName}…`;
+      $('#resLeader').classList.remove('hidden');
+      $('#resWait').textContent = '';
       view('results');
       break;
     }
@@ -271,9 +270,27 @@ $('#change').addEventListener('click', () => view('join'));
 
 $('#gamePick').addEventListener('click', e => {
   const b = e.target.closest('button[data-game]');
-  if (b) send(conn, { t: 'start', game: b.dataset.game });
+  if (!b || b.disabled) return;
+  navigator.vibrate?.(15);
+  send(conn, { t: 'vote', game: b.dataset.game });
 });
-$('#againBtn').addEventListener('click', e => send(conn, { t: 'start', game: e.currentTarget.dataset.game }));
+
+// Lobby status line: who has voted and the countdown, ticking locally between updates from the TV.
+let lobbyState = null, voteEnd = 0, voteTimer = null;
+function startVoteClock(left) {
+  voteEnd = left == null ? 0 : performance.now() + left * 1000;
+  clearInterval(voteTimer);
+  paintVoteLine();
+  if (voteEnd) voteTimer = setInterval(paintVoteLine, 250);
+}
+function paintVoteLine() {
+  const m = lobbyState;
+  if (!m) return;
+  const mine = m.games.find(g => g.id === m.myVote);
+  let line = mine ? `Has votado ${mine.emoji} ${mine.name} (toca otro para cambiar)` : '🗳️ Vota el siguiente juego';
+  if (voteEnd) line += ` · ${m.voted}/${m.total} · ⏱ ${Math.max(0, Math.ceil((voteEnd - performance.now()) / 1000))}`;
+  $('#lobbyText').textContent = line;
+}
 $('#menuBtn').addEventListener('click', () => send(conn, { t: 'menu' }));
 
 // ---------------------------------------------------------------- tap button

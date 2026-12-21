@@ -16,7 +16,10 @@ import impostor from './games/impostor.js';
 
 const GAMES = [drawGuess, impostor, gifts, tapRace, reflex, stars];
 const COUNTDOWN = 3;
-const RESULTS_TIMEOUT = 30000;
+const RESULTS_TIMEOUT = 25000;
+const VOTE_TIME = 20000; // from the first vote
+const ALL_VOTED_TIME = 3000; // once everybody has voted
+const ROULETTE_TIME = 2800; // tie-break animation
 const GRACE = 15000; // a phone that drops (reload, wifi blip) keeps its place this long
 
 const $ = s => document.querySelector(s);
@@ -26,6 +29,9 @@ let code = '';
 let mode = 'lobby'; // lobby | game | results
 let current = null; // { def, inst, phase, t, goT, ids, ended, results, scene }
 let resultsTimer = null;
+const votes = new Map(); // pid → game id, for the next game
+let voteDeadline = 0; // ms timestamp, 0 = no vote running
+let deciding = null; // { tied: [defs], winner: def, t0, dur }
 const snow = new Snow(70, 0.75); // over the games at Christmas
 const lobbySnow = new Snow(110, 0.9);
 
@@ -155,12 +161,16 @@ function leave(pid) {
   p.conn = null;
   clearTimeout(p.gone);
   p.gone = setTimeout(() => remove(pid), GRACE);
+  votes.delete(pid);
+  checkVotes();
   renderLobby();
   if (mode !== 'game') pushScreens();
 }
 
 function remove(pid) {
   players.delete(pid);
+  votes.delete(pid);
+  checkVotes();
   sfx.leave();
   if (current) {
     current.ids.delete(pid);
@@ -171,29 +181,121 @@ function remove(pid) {
   if (mode !== 'game') pushScreens();
 }
 
-function leader() {
+// The crown goes to whoever leads the overall scoreboard.
+function topScorer() {
   let best = null;
-  for (const p of players.values()) if (p.conn && (!best || p.joinedAt < best.joinedAt)) best = p;
+  for (const p of players.values()) if (p.score > 0 && (!best || p.score > best.score)) best = p;
   return best;
 }
 
 function onMessage(p, msg) {
-  const isLeader = leader() === p;
-  if (msg.t === 'start' && isLeader && mode !== 'game') startGame(msg.game);
-  else if (msg.t === 'menu' && isLeader && mode === 'results') toLobby();
+  if (msg.t === 'vote') castVote(p, msg.game);
+  else if (msg.t === 'menu' && mode === 'results') toLobby();
   else if (msg.t === 'in' && mode === 'game' && current.phase === 'play' && current.ids.has(p.pid)) {
     current.inst.input(p.pid, msg);
   }
 }
 
 const online = () => [...players.values()].filter(p => p.conn);
-const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, min: g.minPlayers || 1 }));
+const canPlay = g => online().length >= (g.minPlayers || 1);
+function voteCount(id) {
+  let n = 0;
+  for (const v of votes.values()) if (v === id) n++;
+  return n;
+}
+const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, min: g.minPlayers || 1, ok: canPlay(g), votes: voteCount(g.id) }));
+
+// ---------------------------------------------------------------- voting the next game
+
+function castVote(p, id) {
+  if (mode !== 'lobby' || deciding || !p.conn) return;
+  const def = GAMES.find(g => g.id === id);
+  if (!def) return;
+  if (!canPlay(def)) {
+    send(p.conn, { t: 'toast', text: `${def.name}: hacen falta ${def.minPlayers} jugadores`, kind: 'no' });
+    return;
+  }
+  if (votes.get(p.pid) === id) votes.delete(p.pid); // tapping your vote again removes it
+  else votes.set(p.pid, id);
+  sfx.vote();
+  checkVotes();
+  renderLobby();
+  pushScreens();
+}
+
+// Starts, shortens or stops the voting countdown.
+function checkVotes() {
+  if (mode !== 'lobby' || deciding) return;
+  for (const [pid] of votes) if (!players.get(pid)?.conn) votes.delete(pid);
+  if (!votes.size) { voteDeadline = 0; return; }
+  const now = Date.now();
+  if (!voteDeadline) voteDeadline = now + VOTE_TIME;
+  if (online().every(p => votes.has(p.pid))) voteDeadline = Math.min(voteDeadline, now + ALL_VOTED_TIME);
+}
+
+function decide() {
+  const tally = GAMES.filter(canPlay).map(g => [g, voteCount(g.id)]).filter(([, n]) => n > 0);
+  if (!tally.length) { voteDeadline = 0; votes.clear(); renderLobby(); pushScreens(); return; }
+  const max = Math.max(...tally.map(([, n]) => n));
+  const tied = tally.filter(([, n]) => n === max).map(([g]) => g);
+  const winner = tied[Math.floor(Math.random() * tied.length)];
+  deciding = { tied, winner, t0: Date.now(), dur: tied.length > 1 ? ROULETTE_TIME : 1300, lastPick: null };
+  voteDeadline = 0;
+  if (tied.length > 1) sfx.drum(); else sfx.correct();
+  pushScreens();
+}
+
+// Which card is lit right now: during a tie it jumps between the tied games and slows down.
+function pickedNow() {
+  if (!deciding) return null;
+  const { tied, winner, t0, dur } = deciding;
+  if (tied.length === 1) return winner.id;
+  const k = (Date.now() - t0) / dur;
+  if (k >= 0.8) return winner.id;
+  const steps = Math.floor(18 * (1 - Math.pow(1 - k / 0.8, 2)));
+  return tied[steps % tied.length].id;
+}
+
+let lastInfo = '';
+function setInfo(html, cls) {
+  if (html + cls === lastInfo) return;
+  lastInfo = html + cls;
+  const info = $('#voteInfo');
+  info.innerHTML = html;
+  info.className = `vote-info ${cls}`;
+}
+
+function updateVoteUI() {
+  if (mode !== 'lobby') return;
+  const pick = pickedNow();
+  if (deciding) {
+    if (pick !== deciding.lastPick) {
+      deciding.lastPick = pick;
+      if (deciding.tied.length > 1) sfx.tick();
+      for (const el of document.querySelectorAll('.game')) el.classList.toggle('picked', el.dataset.id === pick);
+    }
+    const done = Date.now() - deciding.t0 >= deciding.dur * 0.8 || deciding.tied.length === 1;
+    setInfo(done ? `🎉 ¡Gana <b>${esc(deciding.winner.name)}</b>!` : '🎲 ¡Empate! Sorteando…', 'big-info');
+    return;
+  }
+  const n = online().length;
+  if (!n) return setInfo('¡Escanea el QR con el móvil para unirte!', '');
+  if (!voteDeadline) return setInfo('🗳️ <b>Votad en el móvil</b> el siguiente juego · si hay empate, se sortea 🎲', '');
+  const left = Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000));
+  setInfo(`🗳️ <b>${votes.size}/${n}</b> han votado · ⏱ <b>${left}</b>`, 'running');
+}
 
 // What each phone should be showing right now.
 function screenFor(p) {
-  const lead = leader();
   if (mode === 'lobby') {
-    return { t: 'screen', screen: 'lobby', leader: lead === p, leaderName: lead?.name || '', games: gameList() };
+    if (deciding) {
+      const tie = deciding.tied.length > 1;
+      return { t: 'screen', screen: 'msg', text: tie ? '🎲 ¡Empate!' : `¡Gana ${deciding.winner.emoji} ${deciding.winner.name}!`, sub: tie ? `Sorteo entre ${deciding.tied.map(g => g.name).join(' y ')}… ¡mira la tele!` : 'Prepárate…' };
+    }
+    return {
+      t: 'screen', screen: 'lobby', games: gameList(), myVote: votes.get(p.pid) || null,
+      voted: votes.size, total: online().length, left: voteDeadline ? Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000)) : null,
+    };
   }
   if (mode === 'game') {
     if (!current.ids.has(p.pid)) return { t: 'screen', screen: 'msg', text: 'Partida en curso', sub: 'Entrarás en la siguiente 🙌' };
@@ -206,9 +308,8 @@ function screenFor(p) {
   // results
   const r = current?.results?.find(r => r.id === p.pid);
   return {
-    t: 'screen', screen: 'results', leader: lead === p, leaderName: lead?.name || '',
+    t: 'screen', screen: 'results',
     rank: r ? r.rank : null, of: current?.results?.length || 0, label: r ? r.label : '', pts: r ? r.pts : 0,
-    again: current?.def.id,
   };
 }
 
@@ -222,12 +323,11 @@ function startGame(id) {
   const def = GAMES.find(g => g.id === id);
   const on = online();
   if (!def || on.length === 0) return;
-  if (on.length < (def.minPlayers || 1)) {
-    const lead = leader();
-    send(lead?.conn, { t: 'toast', text: `${def.name}: hacen falta ${def.minPlayers} jugadores`, kind: 'no' });
-    return;
-  }
+  if (on.length < (def.minPlayers || 1)) return;
   clearTimeout(resultsTimer);
+  votes.clear();
+  voteDeadline = 0;
+  deciding = null;
   const list = on.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed, img: p.img }));
   current = { def, phase: 'countdown', t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
@@ -271,6 +371,9 @@ function toLobby() {
   clearTimeout(resultsTimer);
   mode = 'lobby';
   current = null;
+  votes.clear();
+  voteDeadline = 0;
+  deciding = null;
   $('#backBtn').classList.add('hidden');
   show('lobby');
   renderLobby();
@@ -288,7 +391,7 @@ function esc(s) {
 }
 
 function renderLobby() {
-  const lead = leader();
+  const lead = topScorer();
   const sorted = [...players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
   const now = Date.now();
   $('#count').textContent = `${players.size}/${MAX_PLAYERS}`;
@@ -303,21 +406,22 @@ function renderLobby() {
   const nOn = online().length;
   const ctl = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' };
   $('#games').innerHTML = GAMES.map(g => `
-    <button class="game" data-id="${g.id}" style="--c:${g.color}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
+    <button class="game ${voteCount(g.id) ? 'voted' : ''}" data-id="${g.id}" style="--c:${g.color}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
       <span class="band"><span class="emoji">${g.emoji}</span></span>
+      <span class="votes">${[...votes].filter(([, v]) => v === g.id).map(([pid]) => `<i style="background:${players.get(pid)?.color}"></i>`).join('')}</span>
       <span class="gbody">
         <span class="gname">${esc(g.name)}</span>
         <span class="gdesc">${esc(g.desc)}</span>
         <span class="gctl">${ctl[g.controls] || ''}${g.minPlayers > 1 ? ` · mín. ${g.minPlayers}` : ''}</span>
       </span>
     </button>`).join('');
-  $('#hint').innerHTML = lead
-    ? `<b style="color:${lead.color}">${esc(lead.name)}</b> 👑 elige el juego desde su móvil`
-    : '¡Escanea el QR para unirte! El primero en entrar elige el juego 👑';
+  if (deciding) deciding.lastPick = null; // the cards were rebuilt: light the current one again
+  lastInfo = '';
+  updateVoteUI();
 }
 
 function drawLobbyBuddies(time) {
-  const lead = leader();
+  const lead = topScorer();
   for (const c of document.querySelectorAll('canvas.buddy')) {
     const p = players.get(c.dataset.pid);
     if (!p) continue;
@@ -423,6 +527,11 @@ function frame(now) {
   const time = now / 1000;
 
   document.body.classList.toggle('playing', mode !== 'lobby');
+  if (mode === 'lobby') {
+    if (voteDeadline && Date.now() >= voteDeadline && !deciding) decide();
+    if (deciding && Date.now() - deciding.t0 >= deciding.dur) startGame(deciding.winner.id);
+    updateVoteUI();
+  }
   if (mode === 'lobby') {
     drawLobbyBuddies(time);
     if (XMAS) drawLobbySnow(dt);

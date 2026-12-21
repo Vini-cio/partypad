@@ -335,3 +335,43 @@ html.xmas body {
 .vote-list .dot { width: 22px; height: 22px; background: var(--c); }
 .vote-list button.on { background: var(--accent); }
 .vote-list button:disabled:not(.on) { opacity: .5; }
+
+/* ------------------------------------------------------------ voting */
+
+/* Long screens on the phone scroll instead of losing their last items */
+.pad #lobby, .pad #results, .pad #vote, .pad #card, .pad #guess, .pad #msg {
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+  justify-content: safe center;
+}
+.pad #lobby { justify-content: flex-start; gap: 10px; padding-top: max(18px, env(safe-area-inset-top)); }
+.pad #lobby .me-buddy { width: 104px; height: 96px; flex: none; }
+.pad #lobby .me { font-size: 26px; }
+#gamePick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(420px, 100%); padding-bottom: 24px; }
+#gamePick button {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px;
+  background: #fff; border: 4px solid var(--ink); border-radius: 18px; padding: 12px 8px 10px; font-size: 16px; font-weight: 700;
+  box-shadow: 0 5px 0 var(--ink); text-align: center; line-height: 1.15; min-height: 112px;
+}
+#gamePick button .gi {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; font-size: 30px;
+  background: var(--c); border: 3px solid var(--ink); flex: none;
+}
+#gamePick button small { display: block; font-size: 12px; color: var(--soft); font-weight: 600; }
+#gamePick button:disabled { opacity: .5; filter: grayscale(.8); }
+#gamePick button.mine { background: var(--accent); transform: translateY(2px) scale(1.03); }
+#gamePick .gv {
+  position: absolute; top: -10px; right: -8px; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 99px;
+  background: #e8283b; color: #fff; border: 3px solid var(--ink); display: grid; place-items: center; font-size: 16px;
+}
+#lobbyText { text-align: center; }
+
+.vote-info {
+  margin-top: 10px; text-align: center; font-size: 17px; color: var(--soft); border-radius: 14px; padding: 6px 10px;
+}
+.vote-info.running { background: #fff1c7; color: var(--ink); border: 3px solid var(--ink); font-size: 19px; }
+.vote-info.big-info { background: var(--accent); color: var(--ink); border: 3px solid var(--ink); font-size: 22px; animation: pop .4s; }
+.game { position: relative; }
+.game .votes { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 3px; z-index: 1; }
+.game .votes i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); animation: pop .3s; }
+.game.voted { box-shadow: 0 6px 0 var(--ink), 0 0 0 4px #fff1c7; }
+.game.picked { transform: scale(1.06) rotate(-1deg) !important; background: #fff6cc; box-shadow: 0 6px 0 var(--ink), 0 0 0 6px var(--accent); z-index: 2; }

@@ -87,14 +87,26 @@ export default {
       pushAll();
     }
 
+    // Ding-dong on the TV and a double buzz on the phone of whoever speaks now.
+    function announce() {
+      sfx.turn();
+      const sp = speaker();
+      if (sp) api.sendTo(sp.p.id, { t: 'vibrate', ms: [120, 80, 120] });
+    }
+
+    function startClues() {
+      go('clues');
+      announce();
+    }
+
     function nextClue() {
       do {
         idx++;
         if (idx >= order.length) { idx = 0; round++; }
       } while (round < CLUE_ROUNDS && order[idx].gone);
       if (round >= CLUE_ROUNDS) { sfx.bells(); go('debate'); return; }
-      sfx.drum();
       go('clues');
+      announce();
     }
 
     function countVotes() {
@@ -137,7 +149,7 @@ export default {
         if (phase === 'see' && msg.k === 'seen' && !s.seen) {
           s.seen = true;
           api.sendTo(pid, screenFor(pid));
-          if (alive().every(x => x.seen)) go('clues');
+          if (alive().every(x => x.seen)) startClues();
         } else if (phase === 'clues' && msg.k === 'done' && speaker() === s) {
           nextClue();
         } else if (phase === 'debate' && msg.k === 'ready' && !s.ready) {
@@ -165,14 +177,14 @@ export default {
         if (s === imp) { if (!outcome) result('crew'); return; }
         if (alive().length < 3 && !outcome) { result('impostor'); return; }
         if (phase === 'clues' && speaker() === s) nextClue();
-        else if (phase === 'see' && alive().every(x => x.seen)) go('clues');
+        else if (phase === 'see' && alive().every(x => x.seen)) startClues();
         else if (phase === 'vote' && alive().every(x => x.vote)) countVotes();
       },
 
       update(dt) {
         t += dt; total += dt;
         fx.update(dt);
-        if (phase === 'see' && t >= SEE_TIME) go('clues');
+        if (phase === 'see' && t >= SEE_TIME) startClues();
         else if (phase === 'clues' && t >= CLUE_TIME) nextClue();
         else if (phase === 'debate' && t >= DEBATE_TIME) { sfx.bells(); go('vote'); }
         else if (phase === 'vote' && t >= VOTE_TIME) countVotes();

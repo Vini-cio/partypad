@@ -102,6 +102,11 @@ export const sfx = {
   wrong() { if (limit('wrong', 120)) tone(200, 0.12, { type: 'square', vol: 0.05 }); },
   vote() { if (limit('vote', 80)) tone(440, 0.08, { type: 'triangle', vol: 0.12, to: 660 }); },
   reveal() { tone(110, 0.6, { type: 'sawtooth', vol: 0.08, to: 55 }); noise(0.5, { vol: 0.08, freq: 400 }); },
+  turn() { // ding-dong: next player's turn
+    tone(988, 0.35, { type: 'sine', vol: 0.22 });
+    tone(784, 0.6, { type: 'sine', vol: 0.22, at: 0.28 });
+    tone(1976, 0.2, { type: 'sine', vol: 0.05 });
+  },
   drum() { tone(150, 0.12, { type: 'sine', vol: 0.25, to: 50 }); },
   jingle() { // "Jingle Bells" chorus (public domain, 1857) as a victory tune
     const E = 659, G = 784, C = 523, D = 587, F = 698;
