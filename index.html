@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PartyPad · juegos en la tele con el móvil como mando</title>
+  <meta name="description" content="Abre esta página en la tele o el ordenador, escanea el QR con el móvil y a jugar. Sin apps ni cuentas." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body class="host">
+  <div id="lobby" class="screen">
+    <header>
+      <h1>🎮 PartyPad</h1>
+      <button id="fs" class="ghost">⛶ Pantalla completa</button>
+    </header>
+    <main class="lobby-grid">
+      <section class="join-card">
+        <p class="step">📱 Escanea con el móvil</p>
+        <div id="qr" class="qr"></div>
+        <p class="or">o entra en <b id="url">…</b> con el código</p>
+        <div id="code" class="code">····</div>
+        <p id="status" class="status">Abriendo sala…</p>
+      </section>
+      <section class="side">
+        <h2>Jugadores <span id="count" class="count">0/8</span></h2>
+        <ul id="players" class="players"></ul>
+        <h2>Juegos</h2>
+        <div id="games" class="games"></div>
+        <p id="hint" class="hint"></p>
+      </section>
+    </main>
+  </div>
+
+  <div id="stage" class="screen hidden">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div id="results" class="screen hidden">
+    <h1 id="resTitle"></h1>
+    <div class="res-grid">
+      <section>
+        <h2>Esta partida</h2>
+        <ol id="resList" class="rank"></ol>
+      </section>
+      <section>
+        <h2>Marcador total</h2>
+        <ol id="totalList" class="rank total"></ol>
+      </section>
+    </div>
+    <p class="hint">El anfitrión 👑 elige qué hacer desde su móvil.</p>
+    <button id="backBtn" class="ghost">Volver al menú</button>
+  </div>
+
+  <script type="module" src="js/host.js"></script>
+</body>
+</html>

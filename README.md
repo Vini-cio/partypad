@@ -1,0 +1,80 @@
+# 🎮 PartyPad
+
+Minijuegos para jugar en grupo: la **tele (o el ordenador) es la consola** y cada **móvil es un mando**.
+Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin apps, sin cuentas y sin servidor propio.
+
+## Cómo funciona
+
+- **100 % estático**: HTML, CSS y JS sin build. Se sirve tal cual desde GitHub Pages.
+- **Tiempo real por WebRTC** con [PeerJS](https://peerjs.com/): la tele abre una sala (un peer con id `partypad-v1-ABCD`)
+  y los móviles se conectan **directamente** a ella. El servidor público gratuito de PeerJS solo se usa para el primer contacto.
+- **La tele manda**: lleva todo el estado del juego y lo dibuja en un `<canvas>`. Los móviles solo envían toques y
+  joystick, y muestran la pantalla de mando que la tele les pide.
+- Si un móvil se desconecta (recarga, wifi), tiene **15 s** para volver con su color y sus puntos.
+- El primer jugador en entrar es el **anfitrión 👑** y elige los juegos desde su móvil, así no hace falta ratón en la tele.
+
+```
+index.html          pantalla de la tele: sala, QR, lista de jugadores, bucle de juego
+play.html           mando del móvil: unirse, botón grande, joystick
+js/host.js          lógica de la tele (sala, jugadores, puntos, cambio de pantallas)
+js/controller.js    lógica del mando
+js/net.js           constantes compartidas (prefijo de sala, colores…)
+js/games/*.js       un fichero por minijuego
+```
+
+## Juegos incluidos
+
+| Juego | Mando | Idea |
+|---|---|---|
+| 🏃 Carrera de dedos | botón | Toca sin parar: el primero en llegar a la meta gana |
+| ⚡ Reflejos | botón | Toca cuando la tele se ponga verde; si te adelantas, pierdes la ronda |
+| ⭐ Caza estrellas | joystick + 💨 | Recoge estrellas y embiste a los demás para robárselas |
+
+## Probarlo en local
+
+```bash
+python3 -m http.server 8000
+```
+
+- Tele: `http://localhost:8000/`
+- Móvil en la misma wifi: `http://<IP-de-tu-ordenador>:8000/play.html?c=ABCD` (el QR apunta a `localhost`, que el móvil
+  no alcanza; para probar desde el móvil abre la tele con la IP, por ejemplo `http://192.168.1.20:8000/`).
+- O simplemente abre `play.html` en otra pestaña o ventana del navegador.
+
+## Publicar en GitHub Pages
+
+1. Sube el repo a GitHub.
+2. *Settings → Pages → Deploy from a branch → `main` / root*.
+3. Abre `https://<usuario>.github.io/partypad/` en la tele.
+
+## Añadir un juego
+
+Crea `js/games/miJuego.js` y añádelo a `GAMES` en `js/host.js`:
+
+```js
+export default {
+  id: 'mijuego', name: 'Mi juego', emoji: '🎯',
+  desc: 'Explicación de una línea que sale en el menú y en la cuenta atrás.',
+  controls: 'tap',        // 'tap' (botón grande) o 'stick' (joystick + botón)
+  tapLabel: '¡YA!',       // texto del botón (tap) · aLabel / hint para 'stick'
+
+  create(api) {           // api.players = [{ id, name, color }], api.sendTo(id, msg), api.finish(ranking)
+    return {
+      input(pid, msg) {},  // msg.k = 'tap' | 'stick' (msg.x, msg.y en -1..1) | 'a'
+      update(dt) {},       // dt en segundos; llama a api.finish([{ id, label }, …]) en orden de clasificación
+      draw(g, w, h) {},    // dibuja en el canvas de la tele
+      leave(pid) {},       // opcional: un jugador se fue para siempre
+    };
+  },
+};
+```
+
+Desde un juego puedes mandar a un móvil `{ t: 'vibrate', ms }` o `{ t: 'screen', screen: 'msg', text, sub }`.
+
+## Limitaciones conocidas
+
+- Depende del servidor público de PeerJS (`0.peerjs.com`) para emparejar. Si un día falla, se puede montar uno propio
+  (`peerjs-server`) o cambiar a Firebase/Supabase Realtime.
+- En redes muy cerradas (algunas 4G o redes de empresa), WebRTC puede necesitar un servidor TURN. En casa, con todos en
+  la misma wifi, no hace falta.
+- En *Reflejos* el tiempo se mide en la tele, así que incluye la latencia de la red (unos pocos ms en wifi).

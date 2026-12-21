@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#141720" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>PartyPad · mando</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body class="pad">
+  <div id="join" class="view">
+    <h1>🎮 PartyPad</h1>
+    <form id="joinForm" autocomplete="off">
+      <label>Código de sala
+        <input id="codeIn" maxlength="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" />
+      </label>
+      <label>Tu nombre
+        <input id="nameIn" maxlength="14" placeholder="¿Cómo te llamas?" />
+      </label>
+      <button type="submit" class="primary">Entrar</button>
+    </form>
+    <p id="joinErr" class="err"></p>
+  </div>
+
+  <div id="msg" class="view hidden">
+    <div id="msgText" class="big"></div>
+    <div id="msgSub" class="sub"></div>
+    <div id="retryBox" class="hidden stack">
+      <button id="retry" class="primary">Reintentar</button>
+      <button id="change" class="ghost">Cambiar sala o nombre</button>
+    </div>
+  </div>
+
+  <div id="lobby" class="view hidden">
+    <div class="me"><span class="dot"></span><b id="meName"></b></div>
+    <p id="lobbyText" class="sub"></p>
+    <div id="gamePick" class="stack"></div>
+  </div>
+
+  <div id="tap" class="view hidden">
+    <button id="tapBtn" class="tapbtn">¡TOCA!</button>
+  </div>
+
+  <div id="stick" class="view hidden">
+    <div id="stickZone" class="stickzone">
+      <div id="stickHint" class="stick-hint">Arrastra para moverte</div>
+      <div id="stickBase" class="stick-base hidden"><div id="stickKnob" class="stick-knob"></div></div>
+    </div>
+    <button id="aBtn" class="abtn">A</button>
+  </div>
+
+  <div id="results" class="view hidden">
+    <div id="resRank" class="big"></div>
+    <div id="resLabel" class="sub"></div>
+    <div id="resLeader" class="stack hidden">
+      <button id="againBtn" class="primary">🔁 Otra vez</button>
+      <button id="menuBtn" class="ghost">📋 Elegir otro juego</button>
+    </div>
+    <p id="resWait" class="sub"></p>
+  </div>
+
+  <script type="module" src="js/controller.js"></script>
+</body>
+</html>
