@@ -59,16 +59,23 @@
     <div id="gamePick" class="stack"></div>
   </div>
 
+  <div id="hud" class="hud hidden"><span id="hudFace" class="hud-face"></span><span id="hudName" class="hud-name"></span><span id="hudGame" class="hud-game"></span></div>
+
   <div id="tap" class="view hidden">
-    <button id="tapBtn" class="tapbtn"><span id="tapLabel">¡TOCA!</span></button>
+    <div class="tapwrap">
+      <i class="ring r1"></i><i class="ring r2"></i>
+      <button id="tapBtn" class="tapbtn"><span id="tapLabel">¡TOCA!</span></button>
+    </div>
+    <div id="tapCount" class="tap-count"></div>
   </div>
 
   <div id="stick" class="view hidden">
     <div id="stickZone" class="stickzone">
       <div id="stickHint" class="stick-hint">Arrastra para moverte</div>
+      <div id="stickGhost" class="stick-ghost"><div class="stick-ghost-knob"></div><span>Arrastra aquí</span></div>
       <div id="stickBase" class="stick-base hidden"><div id="stickKnob" class="stick-knob"></div></div>
     </div>
-    <button id="aBtn" class="abtn">A</button>
+    <div class="abtn-wrap"><button id="aBtn" class="abtn">A</button><span id="aHint" class="a-hint"></span></div>
   </div>
 
   <div id="draw" class="view hidden">
@@ -90,7 +97,7 @@
     <p id="guessHint" class="sub"></p>
     <form id="guessForm" class="card guess-form" autocomplete="off">
       <input id="guessIn" maxlength="40" placeholder="Escribe tu respuesta" autocapitalize="off" autocorrect="off" spellcheck="false" />
-      <button type="submit" class="primary">Enviar</button>
+      <button id="guessBtn" type="submit" class="primary">Enviar</button>
     </form>
     <ul id="guessLog" class="guess-log"></ul>
   </div>
@@ -107,6 +114,13 @@
     </div>
     <p id="cardNote" class="sub"></p>
     <button id="cardBtn" class="primary hidden"></button>
+    <div id="cardBtns" class="card-btns hidden"></div>
+  </div>
+
+  <div id="pads" class="view hidden">
+    <div id="padsTitle" class="big mid"></div>
+    <p id="padsSub" class="sub"></p>
+    <div id="padsGrid" class="pads"></div>
   </div>
 
   <div id="vote" class="view hidden">

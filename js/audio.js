@@ -107,6 +107,22 @@ export const sfx = {
     tone(784, 0.6, { type: 'sine', vol: 0.22, at: 0.28 });
     tone(1976, 0.2, { type: 'sine', vol: 0.05 });
   },
+  bong() { // a big clock bell
+    tone(196, 1.6, { type: 'sine', vol: 0.3 });
+    tone(392, 1.2, { type: 'sine', vol: 0.12 });
+    tone(587, 0.8, { type: 'triangle', vol: 0.05 });
+  },
+  quarter(i = 0) { // the "cuartos" before midnight
+    tone([659, 523, 587, 392][i % 4], 0.45, { type: 'sine', vol: 0.18 });
+  },
+  pad(i) { // Simon notes
+    tone([330, 440, 554, 659][i % 4], 0.35, { type: 'triangle', vol: 0.2 });
+  },
+  throw() { if (limit('throw', 40)) noise(0.12, { vol: 0.1, freq: 3000 }); },
+  splat() { if (limit('splat', 50)) { noise(0.2, { vol: 0.25, freq: 1500 }); tone(300, 0.15, { type: 'triangle', vol: 0.08, to: 120 }); } },
+  buzzer() { tone(140, 0.5, { type: 'square', vol: 0.12 }); tone(147, 0.5, { type: 'square', vol: 0.12 }); },
+  stack() { tone(260, 0.12, { type: 'triangle', vol: 0.2, to: 180 }); noise(0.08, { vol: 0.08, freq: 600 }); },
+  crash() { noise(0.4, { vol: 0.3, freq: 500 }); tone(160, 0.4, { type: 'sawtooth', vol: 0.08, to: 50 }); },
   drum() { tone(150, 0.12, { type: 'sine', vol: 0.25, to: 50 }); },
   jingle() { // "Jingle Bells" chorus (public domain, 1857) as a victory tune
     const E = 659, G = 784, C = 523, D = 587, F = 698;

@@ -18,7 +18,8 @@ Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin ap
   Efectos de partículas, confeti, temblor de pantalla y **sonidos chiptune sintetizados con WebAudio** (sin ficheros de audio).
   Los navegadores solo permiten sonido tras un clic o una tecla, por eso la tele muestra el botón «Activar sonido».
 - **Foto del jugador**: al unirse se puede hacer una foto o elegirla de la galería. El móvil la recorta a 160×160
-  (~10 KB) y la manda a la tele por la misma conexión WebRTC: no pasa por ningún servidor ni se guarda en ningún sitio
+  (o menos, hasta quedar por debajo de ~12 KB) y la manda a la tele en trozos pequeños por la misma conexión WebRTC
+  (un único mensaje grande rompía la conexión en algunos móviles con fotos de la galería): no pasa por ningún servidor ni se guarda en ningún sitio
   (solo en el propio móvil, para no tener que elegirla otra vez).
 - **Edición Navidad** 🎄: nieve, gorros de Papá Noel, luces, cascabeles y Jingle Bells al ganar. Se activa sola del
   1 de diciembre al 7 de enero; se fuerza con `?navidad=1` o se quita con `?navidad=0`.
@@ -49,6 +50,17 @@ js/games/<juego>.js un fichero por minijuego
 | 🏃 Carrera de dedos | botón | Toca sin parar: el primero en llegar a la meta gana |
 | ⚡ Reflejos | botón | Toca cuando salga «¡TOCA!» en verde; cuidado con las trampas («¡TOMATE!») |
 | ⭐ Caza estrellas | joystick + 💨 | Recoge estrellas (la dorada vale 3) y embiste a los demás para robárselas |
+| 🧠 Quiz navideño | 4 botones de colores | 8 preguntas de Navidad; cuanto más rápido aciertas, más puntos |
+| 🎭 Mímica navideña | carta / escribir | Uno representa sin hablar lo que le sale; los demás escriben qué es (mín. 2) |
+| 🤐 Palabra prohibida | carta con botones | Por equipos: describe sin decir las palabras prohibidas; el otro equipo vigila y pulsa 🚨 (mín. 4) |
+| ✍️ Completa la frase | escribir y votar | Completa la frase navideña con lo más gracioso; votación anónima (mín. 3) |
+| 🤥 ¿Verdad o trola? | escribir y votar | Escribe una anécdota verdadera o inventada; los demás adivinan si es verdad (mín. 3) |
+| 🎁 Amigo invisible de mentira | carta y votos | Véndele a todos en voz alta el regalo absurdo que te ha tocado; gana el mejor vendedor (mín. 3) |
+| ☃️ Guerra de bolas de nieve | joystick + ❄️ | Lanza bolas hacia donde miras y escóndete tras los fuertes; cada impacto es un punto |
+| 🛷 Trineo cuesta abajo | joystick + ⤴️ | Esquiva árboles y rocas, salta y recoge regalos; cada vez más rápido |
+| 🗼 Torre de regalos | botón por turnos | Suelta el regalo sobre la torre; lo que sobresale se cae y si fallas quedas fuera |
+| 🦌 Simón de los renos | 4 botones de colores | Repite la secuencia que hacen los renos en la tele; un fallo y fuera |
+| 🍇 Las 12 uvas | botón | Toca justo en cada campanada (los cuartos no cuentan); más puntos cuanto más preciso |
 
 ## Probarlo en local
 
@@ -92,8 +104,17 @@ export default {
 ```
 
 En `api.finish` cada fila puede llevar `pts` (puntos propios) o `score` (empates: mismo `score`, mismo puesto).
-Pantallas de móvil disponibles para `screenFor` y `api.sendTo`: `msg`, `tap`, `stick`, `draw`, `guess`, `card`
-(carta secreta con botón opcional) y `vote`; y mensajes `toast` y `vibrate`.
+Pantallas de móvil disponibles para `screenFor` y `api.sendTo`:
+
+- `msg` `{ text, sub }`, `tap` `{ label }`, `stick` `{ a, hint }`, `draw` `{ word, time }`
+- `guess` `{ prompt, hint, placeholder, button, long }` → manda `{ k: 'guess', text }`
+- `card` `{ title, card: { label, word, sub, list, color }, open, button | buttons: [{ label, k, color }] }` → manda `{ k }`
+- `vote` `{ title, options: [{ id, name, color }], cols }` → manda `{ k: 'vote', id }` (`cols: 1` para frases largas)
+- `pads` `{ title, sub, pads: [{ label, icon, color }], lock }` → manda `{ k: 'pad', i }`
+- y los mensajes `toast` y `vibrate`.
+
+Cada juego lleva `cat: 'social'` o `'accion'`, que es la sección en la que aparece en la tele y en el móvil.
+Los textos de los juegos de hablar (preguntas, frases, regalos, mímicas, palabras prohibidas) están en `js/games/content.js`.
 
 Para que se vea como el resto, dibuja a los jugadores con `drawBuddy()` (de `buddy.js`), usa `FX` para los efectos
 y `sfx` (de `audio.js`) para los sonidos. Desde un juego puedes mandar a un móvil `{ t: 'vibrate', ms }` o `{ t: 'screen', screen: 'msg', text, sub }`.

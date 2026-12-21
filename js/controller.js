@@ -67,33 +67,64 @@ function showPhoto() {
   $('#photoDel').classList.toggle('hidden', !photo);
 }
 
-// Square crop around the face area, 160 px JPEG: about 10 KB, sent once on joining.
-async function loadPhoto(file) {
-  if (!file) return;
+// Square crop around the face area: a small JPEG (under ~12 KB), sent in pieces after joining.
+async function decodeImage(file) {
+  // createImageBitmap copes with big photos better and applies the EXIF rotation
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const S = 160;
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - side) / 2;
-    const sy = (img.naturalHeight - side) * 0.3; // portraits: faces sit in the upper part
-    c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, S, S);
-    photo = c.toDataURL('image/jpeg', 0.75);
-    localStorage.setItem('pp-photo', photo);
-    showPhoto();
-  } catch (e) {
-    $('#joinErr').textContent = 'No se pudo leer la foto.';
+    return img;
   } finally {
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 
-$('#camIn').addEventListener('change', e => loadPhoto(e.target.files[0]));
-$('#galIn').addEventListener('change', e => loadPhoto(e.target.files[0]));
+async function loadPhoto(file) {
+  if (!file) return;
+  $('#joinErr').textContent = '';
+  try {
+    const img = await decodeImage(file);
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error('empty');
+    const side = Math.min(w, h);
+    const sx = (w - side) / 2;
+    const sy = (h - side) * 0.3; // portraits: faces sit in the upper part
+    let out = '';
+    for (const [S, q] of [[160, 0.75], [144, 0.65], [128, 0.55], [112, 0.5], [96, 0.45]]) {
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, S, S);
+      g.drawImage(img, sx, sy, side, side, 0, 0, S, S);
+      out = c.toDataURL('image/jpeg', q);
+      if (out.length <= 12000) break;
+    }
+    img.close?.();
+    if (!out.startsWith('data:image/jpeg') || out.length > 40000) throw new Error('bad');
+    photo = out;
+    localStorage.setItem('pp-photo', photo);
+    showPhoto();
+  } catch (e) {
+    $('#joinErr').textContent = 'No se pudo leer esa foto. Prueba con otra o con la cámara.';
+  }
+}
+
+// Sent after the TV says welcome, in pieces small enough for any phone's data channel.
+function sendPhoto() {
+  if (!photo || !conn) return;
+  const id = Math.random().toString(36).slice(2, 8);
+  const size = 6000;
+  const n = Math.ceil(photo.length / size);
+  for (let i = 0; i < n; i++) send(conn, { t: 'photo', id, i, n, d: photo.slice(i * size, (i + 1) * size) });
+}
+
+for (const id of ['#camIn', '#galIn']) $(id).addEventListener('change', e => { loadPhoto(e.target.files[0]); e.target.value = ''; });
 $('#photoDel').addEventListener('click', () => {
   photo = '';
   localStorage.removeItem('pp-photo');
@@ -120,7 +151,7 @@ function connect() {
     conn = peer.connect(PREFIX + joinCode, { reliable: true, serialization: 'json' });
     conn.on('open', () => {
       clearTimeout(timeout);
-      send(conn, { t: 'join', pid, name: joinName, photo });
+      send(conn, { t: 'join', pid, name: joinName, noPhoto: !photo });
     });
     conn.on('data', onData);
     conn.on('close', () => fail('Se perdió la conexión con la tele.'));
@@ -136,6 +167,7 @@ function onData(msg) {
   if (!msg || typeof msg !== 'object') return;
   switch (msg.t) {
     case 'welcome':
+      sendPhoto();
       document.documentElement.style.setProperty('--me', msg.color);
       me = { color: msg.color, style: msg.style || 0, seed: msg.seed || 0, img: photoImage() };
       $('#meName').textContent = msg.name;
@@ -159,20 +191,35 @@ function onData(msg) {
 }
 
 let currentScreen = '';
+// A little badge with my photo/colour and name on the game controllers.
+function hud(on, game = '') {
+  document.body.classList.toggle('has-hud', on);
+  $('#hud').classList.toggle('hidden', !on);
+  if (!on) return;
+  $('#hudFace').style.backgroundImage = photo ? `url(${photo})` : '';
+  $('#hudName').textContent = $('#meName').textContent || joinName || '';
+  $('#hudGame').textContent = game;
+}
+
+let taps = 0;
 function render(m) {
   stickReset();
+  hud(['tap', 'stick', 'pads'].includes(m.screen), m.game || '');
   const same = currentScreen === m.screen;
   currentScreen = m.screen;
   switch (m.screen) {
     case 'lobby':
       mood = 'happy';
-      $('#gamePick').innerHTML = m.games.map(g => `
+      $('#gamePick').innerHTML = [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], [undefined, '']].map(([cat, title]) => {
+        const list = m.games.filter(g => g.cat === cat);
+        return list.length ? (title ? `<h3 class="gcat">${title}</h3>` : '') + list.map(g => `
         <button data-game="${g.id}" class="${g.id === m.myVote ? 'mine' : ''}" style="--c:${g.color || '#fff'}" ${g.ok ? '' : 'disabled'}>
           <span class="gi">${g.emoji}</span>
           <span class="gn">${esc(g.name)}</span>
           ${g.ok ? '' : `<small>mín. ${g.min} jugadores</small>`}
           ${g.votes ? `<b class="gv">${g.votes}</b>` : ''}
-        </button>`).join('');
+        </button>`).join('') : '';
+      }).join('');
       lobbyState = m;
       startVoteClock(m.left);
       if (!same) $('#lobby').scrollTop = 0;
@@ -183,11 +230,13 @@ function render(m) {
       break;
     case 'tap':
       $('#tapLabel').textContent = m.label || '¡TOCA!';
+      if (currentScreen !== 'tap' || !same) { taps = 0; $('#tapCount').textContent = ''; }
       view('tap');
       break;
     case 'stick':
       $('#aBtn').textContent = m.a || 'A';
-      $('#stickHint').textContent = m.hint || 'Arrastra para moverte';
+      $('#aHint').textContent = (m.hint || '').split('·')[1]?.trim() || '';
+      $('#stickHint').textContent = (m.hint || 'Arrastra para moverte').split('·')[0].trim();
       view('stick');
       break;
     case 'draw':
@@ -197,12 +246,33 @@ function render(m) {
       if (!same) clearBoard(false);
       sizeBoard();
       break;
-    case 'guess':
+    case 'guess': {
       $('#guessPrompt').textContent = m.prompt || '¿Qué es?';
       $('#guessHint').textContent = m.hint || '';
-      if (!same) $('#guessLog').innerHTML = '';
+      const inp = $('#guessIn');
+      inp.placeholder = m.placeholder || 'Escribe tu respuesta';
+      inp.maxLength = m.long ? 140 : m.max || 40;
+      const free = !!m.placeholder; // free text answers get normal autocorrect
+      inp.setAttribute('autocorrect', free ? 'on' : 'off');
+      inp.setAttribute('autocapitalize', free ? 'sentences' : 'off');
+      inp.spellcheck = free;
+      $('#guessBtn').textContent = m.button || 'Enviar';
+      $('#guessForm').classList.toggle('long', !!m.long);
+      if (!same) { $('#guessLog').innerHTML = ''; inp.value = ''; }
       view('guess');
       break;
+    }
+    case 'pads': {
+      $('#padsTitle').textContent = m.title || '';
+      $('#padsSub').textContent = m.sub || '';
+      const grid = $('#padsGrid');
+      grid.className = `pads${m.pads.length <= 2 ? ' two' : ''}${m.pads.every(p => !p.label) ? ' bare' : ''}`;
+      grid.dataset.lock = m.lock ? '1' : '';
+      grid.innerHTML = m.pads.map((p, i) => `<button data-i="${i}" style="--c:${p.color}">${p.icon ? `<span class="pi">${p.icon}</span>` : ''}${esc(p.label || '')}</button>`).join('');
+      if (!same) $('#pads').scrollTop = 0;
+      view('pads');
+      break;
+    }
     case 'card': {
       $('#cardTitle').textContent = m.title || '';
       const c = m.card;
@@ -214,6 +284,13 @@ function render(m) {
         $('#cardBox').style.setProperty('--card', c.color || '#1f9d55');
       }
       $('#cardNote').textContent = m.sub || '';
+      $('#cardBox').classList.toggle('shown', !!m.open);
+      $('#cardWord').classList.toggle('small', !!c && c.word.length > 16);
+      const tl = c && c.list ? `<ul class="taboo-list">${c.list.map(x => `<li>🚫 ${esc(x)}</li>`).join('')}</ul>` : '';
+      $('#cardSub').innerHTML = (c && c.sub ? esc(c.sub) : '') + tl;
+      const bs = $('#cardBtns');
+      bs.classList.toggle('hidden', !m.buttons);
+      bs.innerHTML = (m.buttons || []).map(x => `<button data-k="${esc(x.k)}" style="--c:${x.color || '#3fa7ff'}">${esc(x.label)}</button>`).join('');
       const b = $('#cardBtn');
       b.classList.toggle('hidden', !m.button);
       if (m.button) {
@@ -226,7 +303,9 @@ function render(m) {
     }
     case 'vote':
       $('#voteTitle').textContent = m.title || '¿A quién votas?';
-      $('#voteList').innerHTML = m.options.map(o => `<button data-id="${esc(o.id)}" style="--c:${o.color}"><span class="dot"></span>${esc(o.name)}</button>`).join('');
+      $('#voteList').className = `vote-list${m.cols === 1 ? ' wide' : ''}`;
+      $('#voteList').innerHTML = m.options.map(o => `<button data-id="${esc(o.id)}" style="--c:${o.color}">${m.cols === 1 ? '' : '<span class="dot"></span>'}${esc(o.name)}</button>`).join('');
+      if (!same) $('#vote').scrollTop = 0;
       view('vote');
       break;
     case 'results': {
@@ -303,6 +382,8 @@ $('#tapBtn').addEventListener('pointerdown', e => {
   b.classList.remove('hit');
   void b.offsetWidth; // restart the animation
   b.classList.add('hit');
+  taps++;
+  $('#tapCount').textContent = taps > 1 ? `×${taps}` : '';
 });
 
 // ---------------------------------------------------------------- joystick
@@ -323,6 +404,7 @@ zone.addEventListener('pointerdown', e => {
   base.style.left = `${ox}px`;
   base.style.top = `${oy}px`;
   base.classList.remove('hidden');
+  zone.classList.add('active');
   moveKnob(0, 0);
 });
 zone.addEventListener('pointermove', e => {
@@ -346,6 +428,7 @@ function moveKnob(dx, dy) {
 function stickReset() {
   stickId = null;
   base.classList.add('hidden');
+  zone.classList.remove('active');
   sx = sy = 0;
 }
 
@@ -362,6 +445,10 @@ $('#aBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
   send(conn, { t: 'in', k: 'a' });
   navigator.vibrate?.(20);
+  const b = e.currentTarget;
+  b.classList.remove('hit');
+  void b.offsetWidth;
+  b.classList.add('hit');
 });
 
 // ---------------------------------------------------------------- drawing board (Pinturillo)
@@ -491,7 +578,7 @@ $('#guessForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#guessIn').value.trim();
   if (!v) return;
-  send(conn, { t: 'in', k: 'guess', text: v.slice(0, 40) });
+  send(conn, { t: 'in', k: 'guess', text: v.slice(0, $('#guessIn').maxLength || 40) });
   $('#guessIn').value = '';
 });
 
@@ -505,6 +592,30 @@ $('#cardBtn').addEventListener('click', e => {
   if (b.disabled) return;
   b.disabled = true;
   send(conn, { t: 'in', k: b.dataset.k });
+});
+$('#cardBtns').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]');
+  if (!b || b.disabled) return;
+  // short cooldown so a double tap does not count twice
+  for (const x of $('#cardBtns').children) x.disabled = true;
+  setTimeout(() => { for (const x of $('#cardBtns').children) x.disabled = false; }, 700);
+  navigator.vibrate?.(15);
+  send(conn, { t: 'in', k: b.dataset.k });
+});
+$('#padsGrid').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || b.disabled) return;
+  e.preventDefault();
+  const grid = $('#padsGrid');
+  if (grid.dataset.lock) {
+    for (const x of grid.children) x.disabled = true;
+    b.classList.add('on');
+  } else {
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 140);
+  }
+  navigator.vibrate?.(20);
+  send(conn, { t: 'in', k: 'pad', i: +b.dataset.i });
 });
 $('#voteList').addEventListener('click', e => {
   const b = e.target.closest('button[data-id]');

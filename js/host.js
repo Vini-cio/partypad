@@ -13,8 +13,24 @@ import stars from './games/stars.js';
 import gifts from './games/gifts.js';
 import drawGuess from './games/drawGuess.js';
 import impostor from './games/impostor.js';
+import quiz from './games/quiz.js';
+import fill from './games/fill.js';
+import trola from './games/trola.js';
+import giftpitch from './games/giftpitch.js';
+import mime from './games/mime.js';
+import taboo from './games/taboo.js';
+import snowball from './games/snowball.js';
+import sled from './games/sled.js';
+import tower from './games/tower.js';
+import simon from './games/simon.js';
+import grapes from './games/grapes.js';
 
-const GAMES = [drawGuess, impostor, gifts, tapRace, reflex, stars];
+const GAMES = [
+  drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
+  gifts, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
+];
+for (const g of GAMES) g.cat = g.cat || (g.controls === 'custom' && g.id !== 'tower' && g.id !== 'simon' ? 'social' : 'accion');
+const CATS = [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad']];
 const COUNTDOWN = 3;
 const RESULTS_TIMEOUT = 25000;
 const VOTE_TIME = 20000; // from the first vote
@@ -120,7 +136,8 @@ function join(conn, msg) {
     if (p.conn && p.conn !== conn) try { p.conn.close(); } catch {}
     p.conn = conn;
     p.name = name;
-    setPhoto(p, msg.photo);
+    if ('photo' in msg) setPhoto(p, msg.photo);
+    else if (msg.noPhoto) setPhoto(p, null);
   } else {
     if (players.size >= MAX_PLAYERS) {
       send(conn, { t: 'full' });
@@ -130,7 +147,7 @@ function join(conn, msg) {
     const used = new Set([...players.values()].map(p => p.color));
     const color = COLORS.find(c => !used.has(c)) || COLORS[0];
     p = { pid, name, color, style: COLORS.indexOf(color), seed: seedOf(pid), conn, score: 0, joinedAt: Date.now() };
-    setPhoto(p, msg.photo);
+    if ('photo' in msg) setPhoto(p, msg.photo);
     players.set(pid, p);
     sfx.join();
   }
@@ -188,8 +205,22 @@ function topScorer() {
   return best;
 }
 
+// Photos arrive in small pieces after joining: one big message can break the data channel on some phones.
+function photoPart(p, msg) {
+  const n = msg.n | 0, i = msg.i | 0;
+  if (n < 1 || n > 12 || i < 0 || i >= n || typeof msg.d !== 'string' || msg.d.length > 9000) return;
+  if (!p.photoBuf || p.photoBuf.id !== msg.id || p.photoBuf.n !== n) p.photoBuf = { id: msg.id, n, parts: [] };
+  p.photoBuf.parts[i] = msg.d;
+  if (p.photoBuf.parts.filter(x => typeof x === 'string').length === n) {
+    setPhoto(p, p.photoBuf.parts.join(''));
+    p.photoBuf = null;
+    renderLobby();
+  }
+}
+
 function onMessage(p, msg) {
-  if (msg.t === 'vote') castVote(p, msg.game);
+  if (msg.t === 'photo') photoPart(p, msg);
+  else if (msg.t === 'vote') castVote(p, msg.game);
   else if (msg.t === 'menu' && mode === 'results') toLobby();
   else if (msg.t === 'in' && mode === 'game' && current.phase === 'play' && current.ids.has(p.pid)) {
     current.inst.input(p.pid, msg);
@@ -203,7 +234,7 @@ function voteCount(id) {
   for (const v of votes.values()) if (v === id) n++;
   return n;
 }
-const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, min: g.minPlayers || 1, ok: canPlay(g), votes: voteCount(g.id) }));
+const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, cat: g.cat, min: g.minPlayers || 1, ok: canPlay(g), votes: voteCount(g.id) }));
 
 // ---------------------------------------------------------------- voting the next game
 
@@ -301,9 +332,10 @@ function screenFor(p) {
     if (!current.ids.has(p.pid)) return { t: 'screen', screen: 'msg', text: 'Partida en curso', sub: 'Entrarás en la siguiente 🙌' };
     if (current.phase === 'countdown') return { t: 'screen', screen: 'msg', text: '¡Prepárate!', sub: `${current.def.emoji} ${current.def.name}`, look: true };
     const custom = current.inst.screenFor?.(p.pid);
-    if (custom) return custom;
     const d = current.def;
-    return { t: 'screen', screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint };
+    const game = `${d.emoji} ${d.name}`;
+    if (custom) return { game, ...custom };
+    return { t: 'screen', screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint, game };
   }
   // results
   const r = current?.results?.find(r => r.id === p.pid);
@@ -332,7 +364,7 @@ function startGame(id) {
   current = { def, phase: 'countdown', t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
     players: list,
-    sendTo: (pid, msg) => send(players.get(pid)?.conn, msg),
+    sendTo: (pid, msg) => send(players.get(pid)?.conn, msg && msg.t === 'screen' ? { game: `${def.emoji} ${def.name}`, ...msg } : msg),
     finish: ranking => finishGame(ranking),
   });
   mode = 'game';
@@ -405,16 +437,15 @@ function renderLobby() {
   $('#players').innerHTML = html;
   const nOn = online().length;
   const ctl = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' };
-  $('#games').innerHTML = GAMES.map(g => `
-    <button class="game ${voteCount(g.id) ? 'voted' : ''}" data-id="${g.id}" style="--c:${g.color}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
+  $('#games').innerHTML = CATS.map(([cat, title]) => `<h3 class="gcat">${title}</h3>` + GAMES.filter(g => g.cat === cat).map(g => `
+    <button class="game ${voteCount(g.id) ? 'voted' : ''}" data-id="${g.id}" style="--c:${g.color}" title="${esc(g.desc)}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
       <span class="band"><span class="emoji">${g.emoji}</span></span>
       <span class="votes">${[...votes].filter(([, v]) => v === g.id).map(([pid]) => `<i style="background:${players.get(pid)?.color}"></i>`).join('')}</span>
       <span class="gbody">
         <span class="gname">${esc(g.name)}</span>
-        <span class="gdesc">${esc(g.desc)}</span>
         <span class="gctl">${ctl[g.controls] || ''}${g.minPlayers > 1 ? ` · mín. ${g.minPlayers}` : ''}</span>
       </span>
-    </button>`).join('');
+    </button>`).join('')).join('');
   if (deciding) deciding.lastPick = null; // the cards were rebuilt: light the current one again
   lastInfo = '';
   updateVoteUI();
