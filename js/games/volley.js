@@ -13,7 +13,7 @@ const R = 32, BR = 26, RUN = 460, JUMP = -980, GRAV = 2400, BGRAV = 900;
 const TARGET = 7, DURATION = 100;
 
 export default {
-  id: 'volley',
+  id: 'volley', minPlayers: 2,
   name: 'Voleibol caliente',
   emoji: '🔥',
   color: '#ff5722',

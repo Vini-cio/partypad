@@ -14,7 +14,7 @@ const PR = 18, PADDLE = 85, LIVES = 3;
 const DURATION = 120;
 
 export default {
-  id: 'hockey',
+  id: 'hockey', minPlayers: 2,
   name: 'Hockey a cuatro bandas',
   emoji: '🏒',
   color: '#29b6f6',

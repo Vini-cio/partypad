@@ -13,7 +13,7 @@ const SPEED = 400, REACH = 95, SWING_CD = 0.5, STUN = 0.9;
 const DURATION = 50;
 
 export default {
-  id: 'pillow',
+  id: 'pillow', minPlayers: 2,
   name: 'Pelea de almohadas',
   emoji: '🛏️',
   color: '#b39ddb',

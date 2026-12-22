@@ -4,6 +4,7 @@ import { PREFIX, send, clamp } from './net.js';
 import { drawBuddy } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
+import { unlockAudio, sfx, setSound, soundOn } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -40,7 +41,25 @@ document.addEventListener('touchend', e => {
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 
-// ---------------------------------------------------------------- landscape
+// ---------------------------------------------------------------- sound and vibration
+// The phone makes its own little sounds (WebAudio, unlocked by the first touch) and vibrates. Android has
+// navigator.vibrate; iPhone Safari does not, but since iOS 18 toggling a hidden switch gives a short haptic tap
+// (only while the finger is on the screen, so it works for buttons, not for buzzes sent by the game).
+const iosSwitch = (() => {
+  if (navigator.vibrate) return null;
+  const label = document.createElement('label');
+  label.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+  label.innerHTML = '<input type="checkbox" switch>';
+  document.addEventListener('DOMContentLoaded', () => document.body.append(label));
+  if (document.body) document.body.append(label);
+  return label;
+})();
+function buzz(ms) {
+  if (navigator.vibrate) navigator.vibrate(ms);
+  else iosSwitch?.click();
+}
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+
 // The controllers are made for a phone held sideways. Where the browser allows it (Android), joining
 // goes full screen and locks landscape; elsewhere a tip asks to turn the phone once.
 function goLandscape() {
@@ -48,9 +67,10 @@ function goLandscape() {
   if (!screen.orientation?.lock || !el.requestFullscreen || matchMedia('(display-mode: fullscreen)').matches) return;
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
 }
-// If the screen stays upright anyway (auto-rotate off, or an iPhone), the controller is drawn turned 90°
-// during a game (.rot), so the stick is always on the left and the button on the right.
-const ROT_SCREENS = ['tap', 'stick', 'pads'];
+// If the screen stays upright anyway (auto-rotate off, or an iPhone), the controller is drawn turned 90° (.rot)
+// once joined, so the stick is always on the left and the button on the right and nobody keeps turning the phone.
+// Only the screens where you type stay upright, because the phone keyboard opens upright.
+const UPRIGHT_SCREENS = ['guess'];
 let rotWanted = false, rotTipShown = false;
 function applyRot() {
   const on = rotWanted && innerHeight > innerWidth;
@@ -66,6 +86,32 @@ function applyRot() {
 }
 addEventListener('resize', applyRot);
 addEventListener('orientationchange', () => setTimeout(applyRot, 200));
+// Turned, the browser would scroll the long screens (lobby, votes…) the wrong way, so they scroll by hand:
+// drag along the controller's own vertical; a drag does not count as a tap.
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  if (!document.body.classList.contains('rot')) return;
+  const el = e.target.closest?.('.view');
+  if (!el || el.scrollHeight <= el.clientHeight + 2) return;
+  drag = { id: e.pointerId, el, y: localXY(e, el)[1], top: el.scrollTop, moved: false };
+}, true);
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = localXY(e, drag.el)[1] - drag.y;
+  if (Math.abs(dy) > 10) drag.moved = true;
+  if (drag.moved) drag.el.scrollTop = drag.top - dy;
+}, true);
+document.addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const moved = drag.moved;
+  drag = null;
+  if (moved) {
+    const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    document.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener('click', stop, true), 400);
+  }
+}, true);
+document.addEventListener('pointercancel', () => { drag = null; }, true);
 // pointer position inside an element, in the element's own (possibly turned) frame
 function localXY(e, el) {
   const r = el.getBoundingClientRect();
@@ -222,10 +268,12 @@ function onData(msg) {
       showMsg('😕 La sala está llena', 'Máximo 8 jugadores', true);
       break;
     case 'vibrate':
-      navigator.vibrate?.(msg.ms || 30);
+      buzz(msg.ms || 30);
+      if ((msg.ms || 30) >= 200) sfx.hit(); else sfx.bump();
       break;
     case 'toast':
       toast(msg.text, msg.kind);
+      if (msg.kind === 'no') sfx.fail();
       if (!$('#guess').classList.contains('hidden')) addGuessLog(msg.text, msg.kind);
       break;
     case 'screen':
@@ -246,15 +294,25 @@ function hud(on, game = '') {
   $('#hudGame').textContent = game;
 }
 
+// A sound (and a buzz) when something needs you: the game starts, it is your turn, you have to vote…
+function screenSound(m, prev) {
+  const controls = ['tap', 'stick', 'pads', 'draw'];
+  if (controls.includes(m.screen) && !controls.includes(prev)) { sfx.go(); buzz(60); }
+  else if (['vote', 'card', 'guess'].includes(m.screen) && m.screen !== prev) { sfx.ping(); buzz(80); }
+  else if (m.screen === 'results' && prev !== 'results' && !m.final) {
+    if (m.rank === 1) sfx.fanfare(); else if (m.rank) sfx.finish();
+    buzz(m.rank === 1 ? 300 : 80);
+  } else if (m.screen === 'results' && m.final && prev !== 'results') sfx.fanfare();
+}
+
 let taps = 0;
 function render(m) {
   stickReset();
   hud(['tap', 'stick', 'pads'].includes(m.screen), m.game || '');
-  // in-game messages keep the controller turned; any other screen (lobby, results, typing…) goes back upright
-  if (ROT_SCREENS.includes(m.screen)) rotWanted = true;
-  else if (m.screen !== 'msg') rotWanted = false;
+  rotWanted = !UPRIGHT_SCREENS.includes(m.screen);
   applyRot();
   const same = currentScreen === m.screen;
+  screenSound(m, currentScreen);
   currentScreen = m.screen;
   switch (m.screen) {
     case 'lobby':
@@ -418,10 +476,14 @@ $('#change').addEventListener('click', () => view('join'));
 
 // ---------------------------------------------------------------- lobby / results buttons
 
+const sndLabel = () => { $('#phoneSnd').textContent = soundOn() ? '🔊' : '🔇'; };
+sndLabel();
+$('#phoneSnd').addEventListener('click', () => { setSound(!soundOn()); sndLabel(); sfx.click(); buzz(15); });
+
 $('#gamePick').addEventListener('click', e => {
   const b = e.target.closest('button[data-game]');
   if (!b || b.disabled || Date.now() - lobbyShownAt < 1500) return;
-  navigator.vibrate?.(15);
+  buzz(15); sfx.click();
   send(conn, { t: 'vote', game: b.dataset.game });
 });
 
@@ -464,7 +526,7 @@ function lockMenu(secs) {
 $('#tapBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
   send(conn, { t: 'in', k: 'tap' });
-  navigator.vibrate?.(12);
+  buzz(12); sfx.click();
   const b = e.currentTarget;
   b.classList.remove('hit');
   void b.offsetWidth; // restart the animation
@@ -529,7 +591,7 @@ setInterval(() => {
 $('#aBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
   send(conn, { t: 'in', k: 'a' });
-  navigator.vibrate?.(20);
+  buzz(20); sfx.click();
   const b = e.currentTarget;
   b.classList.remove('hit');
   void b.offsetWidth;
@@ -610,8 +672,8 @@ function paint(s, from) {
 }
 
 function boardPoint(e) {
-  const r = board.getBoundingClientRect();
-  return [Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1000) / 1000, Math.round(clamp((e.clientY - r.top) / r.height, 0, 1) * 1000) / 1000];
+  const [x, y] = localXY(e, board);
+  return [Math.round(clamp(x / board.clientWidth, 0, 1) * 1000) / 1000, Math.round(clamp(y / board.clientHeight, 0, 1) * 1000) / 1000];
 }
 
 board.addEventListener('pointerdown', e => {
@@ -670,7 +732,7 @@ $('#guessForm').addEventListener('submit', e => {
 // ---------------------------------------------------------------- secret card and votes
 
 const cardBox = $('#cardBox');
-for (const ev of ['pointerdown']) cardBox.addEventListener(ev, e => { e.preventDefault(); cardBox.classList.add('open'); navigator.vibrate?.(10); });
+for (const ev of ['pointerdown']) cardBox.addEventListener(ev, e => { e.preventDefault(); cardBox.classList.add('open'); buzz(10); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cardBox.addEventListener(ev, () => cardBox.classList.remove('open'));
 $('#cardBtn').addEventListener('click', e => {
   const b = e.currentTarget;
@@ -684,7 +746,7 @@ $('#cardBtns').addEventListener('click', e => {
   // short cooldown so a double tap does not count twice
   for (const x of $('#cardBtns').children) x.disabled = true;
   setTimeout(() => { for (const x of $('#cardBtns').children) x.disabled = false; }, 700);
-  navigator.vibrate?.(15);
+  buzz(15); sfx.click();
   send(conn, { t: 'in', k: b.dataset.k });
 });
 $('#padsGrid').addEventListener('pointerdown', e => {
@@ -699,7 +761,7 @@ $('#padsGrid').addEventListener('pointerdown', e => {
     b.classList.add('hit');
     setTimeout(() => b.classList.remove('hit'), 140);
   }
-  navigator.vibrate?.(20);
+  buzz(20); sfx.click();
   send(conn, { t: 'in', k: 'pad', i: +b.dataset.i });
 });
 $('#voteList').addEventListener('click', e => {

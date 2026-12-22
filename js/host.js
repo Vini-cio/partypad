@@ -83,7 +83,8 @@ const RESULTS_MIN = 6000, LOBBY_GRACE = 1500;
 let resultsAt = 0, lobbyAt = 0;
 const VOTE_TIME = 20000; // from the first vote
 const ALL_VOTED_TIME = 3000; // once everybody has voted
-const ROULETTE_TIME = 2800; // tie-break animation
+const ROULETTE_TIME = 4600; // the draw on the TV: spinning, then the winner
+const REEL_STEPS = 22; // games the reel goes through before it stops
 const GRACE = 15000; // a phone that drops (reload, wifi blip) keeps its place this long
 
 const $ = s => document.querySelector(s);
@@ -283,13 +284,15 @@ function onMessage(p, msg) {
   else if (msg.t === 'vote') castVote(p, msg.game);
   else if (msg.t === 'menu' && mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN) toLobby();
   else if (msg.t === 'menu' && mode === 'final') toLobby();
-  else if (msg.t === 'final' && (mode === 'lobby' || (mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN))) showFinal();
+  else if (msg.t === 'final' && p === leader() && (mode === 'lobby' || (mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN))) showFinal();
   else if (msg.t === 'in' && mode === 'game' && current.phase === 'play' && current.ids.has(p.pid)) {
     current.inst.input(p.pid, msg);
   }
 }
 
 const online = () => [...players.values()].filter(p => p.conn);
+// the first player still in the room: the only one who can open the final podium from the phone
+const leader = () => online()[0];
 const canPlay = g => online().length >= (g.minPlayers || 1);
 function voteCount(id) {
   let n = 0;
@@ -311,6 +314,7 @@ function castVote(p, id) {
   if (votes.get(p.pid) === id) votes.delete(p.pid); // tapping your vote again removes it
   else votes.set(p.pid, id);
   sfx.vote();
+  if (online().length === 1 && votes.size) { decide(); renderLobby(); return; }
   checkVotes();
   renderLobby();
   pushScreens();
@@ -340,21 +344,50 @@ function decide() {
   const max = Math.max(...tally.map(([, n]) => n));
   const tied = tally.filter(([, n]) => n === max).map(([g]) => g);
   const winner = tied[Math.floor(Math.random() * tied.length)];
-  deciding = { tied, winner, t0: Date.now(), dur: tied.length > 1 ? ROULETTE_TIME : 1300, lastPick: null, surprise: winner === surprise };
+  // With more than one player the TV shows the draw: a reel that spins through the voted games (only the
+  // tied ones on a tie; a few others just for show when everybody voted the same) and stops on the winner.
+  const show = online().length > 1;
+  let reel = tied.length > 1 ? tied : tally.map(([g]) => g);
+  if (show && tied.length === 1 && reel.length < 4) {
+    const extra = GAMES.filter(g => canPlay(g) && !reel.includes(g)).sort(() => Math.random() - 0.5);
+    reel = [...reel, ...extra.slice(0, 4 - reel.length)].sort(() => Math.random() - 0.5);
+  }
+  const offset = ((reel.indexOf(winner) - REEL_STEPS) % reel.length + reel.length) % reel.length;
+  deciding = { tied, winner, reel, offset, show, tally: new Map(tally.map(([g, n]) => [g.id, n])), t0: Date.now(), dur: show ? ROULETTE_TIME : 900, lastPick: null, surprise: winner === surprise };
   voteDeadline = 0;
-  if (tied.length > 1) sfx.drum(); else sfx.correct();
+  if (show) sfx.drum(); else sfx.correct();
   pushScreens();
 }
 
-// Which card is lit right now: during a tie it jumps between the tied games and slows down.
+// Which game the reel shows right now: it spins fast, slows down and lands on the winner at 65 % of the time.
+const REEL_SPIN = 0.65;
+function reelDone() { return !deciding?.show || Date.now() - deciding.t0 >= deciding.dur * REEL_SPIN; }
 function pickedNow() {
   if (!deciding) return null;
-  const { tied, winner, t0, dur } = deciding;
-  if (tied.length === 1) return winner.id;
-  const k = (Date.now() - t0) / dur;
-  if (k >= 0.8) return winner.id;
-  const steps = Math.floor(18 * (1 - Math.pow(1 - k / 0.8, 2)));
-  return tied[steps % tied.length].id;
+  const { reel, winner, offset, t0, dur, show } = deciding;
+  if (!show || reelDone()) return winner.id;
+  const k = (Date.now() - t0) / (dur * REEL_SPIN);
+  const steps = Math.floor(REEL_STEPS * (1 - Math.pow(1 - k, 2.2)));
+  return reel[(steps + offset) % reel.length].id;
+}
+
+// The draw overlay: one big card that changes with each step of the reel, and a burst on the winner.
+function drawReel(id, win = false) {
+  const g = GAMES.find(x => x.id === id);
+  if (!g) return;
+  const box = $('#drawFx');
+  box.classList.remove('hidden');
+  box.classList.toggle('win', win);
+  const tie = deciding.tied.length > 1;
+  $('#drawTitle').textContent = win ? '🎉 ¡A jugar!' : tie ? `🎲 ¡Empate! Sorteo entre ${deciding.tied.length}` : '🎲 Sorteando el juego…';
+  const n = deciding.tally.get(id) || 0;
+  const card = $('#drawCard');
+  card.style.setProperty('--c', g.color);
+  card.innerHTML = `<span class="dg">${g.emoji}</span><b>${esc(g.name)}</b><small>${n ? `${n} voto${n > 1 ? 's' : ''}` : '&nbsp;'}</small>`;
+  card.classList.remove('step');
+  void card.offsetWidth; // restart the little bump animation
+  card.classList.add('step');
+  if (!win) sfx.tick();
 }
 
 let lastInfo = '';
@@ -393,16 +426,16 @@ function updateVoteUI() {
   if (deciding) {
     if (pick !== deciding.lastPick) {
       deciding.lastPick = pick;
-      if (deciding.tied.length > 1) sfx.tick();
-      // the roulette may land on a game hidden by the tab: show them all
-      if (!document.querySelector(`.game[data-id="${pick}"]`)) setCat('all');
       for (const el of document.querySelectorAll('.game')) el.classList.toggle('picked', el.dataset.id === pick);
-      document.querySelector(`.game[data-id="${pick}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (deciding.show) drawReel(pick);
     }
-    const done = Date.now() - deciding.t0 >= deciding.dur * 0.8 || deciding.tied.length === 1;
-    setInfo(done ? `🎉 ¡Gana <b>${esc(deciding.winner.name)}</b>!` : '🎲 ¡Empate! Sorteando…', 'big-info');
+    const done = reelDone();
+    if (deciding.show && done && !deciding.won) { deciding.won = true; drawReel(pick, true); sfx.correct(); pushScreens(); }
+    const tie = deciding.tied.length > 1;
+    setInfo(done ? `🎉 ¡Gana <b>${esc(deciding.winner.name)}</b>!` : tie ? '🎲 ¡Empate! Sorteando…' : '🎲 Sorteando…', 'big-info');
     return;
   }
+  $('#drawFx').classList.add('hidden');
   const n = online().length;
   if (!n) return setInfo('¡Escanea el QR con el móvil para unirte!', '');
   if (!voteDeadline) return setInfo('🗳️ <b>Votad en el móvil</b> el siguiente juego · si hay empate, se sortea 🎲', '');
@@ -415,12 +448,13 @@ function screenFor(p) {
   if (mode === 'lobby') {
     if (deciding) {
       const tie = deciding.tied.length > 1;
+      if (!reelDone()) return { t: 'screen', screen: 'msg', text: tie ? '🎲 ¡Empate!' : '🎲 Sorteando…', sub: '¡Mira la tele!', look: true };
       if (!tie && deciding.surprise) return { t: 'screen', screen: 'msg', text: `🎲 Sorpresa: ${deciding.winner.emoji} ${deciding.winner.name}`, sub: 'Prepárate…' };
-      return { t: 'screen', screen: 'msg', text: tie ? '🎲 ¡Empate!' : `¡Gana ${deciding.winner.emoji} ${deciding.winner.name}!`, sub: tie ? `Sorteo entre ${deciding.tied.map(g => g.name).join(' y ')}… ¡mira la tele!` : 'Prepárate…' };
+      return { t: 'screen', screen: 'msg', text: `¡Gana ${deciding.winner.emoji} ${deciding.winner.name}!`, sub: tie ? 'Lo ha decidido el sorteo · prepárate…' : 'Prepárate…' };
     }
     return {
       t: 'screen', screen: 'lobby', cats: CATS, games: gameList(), myVote: votes.get(p.pid) || null,
-      canFinal: history.length > 0,
+      canFinal: history.length > 0 && p === leader(),
       surprise: { ...SURPRISE, votes: voteCount(SURPRISE.id), fresh: GAMES.filter(g => canPlay(g) && !played.has(g.id)).length },
       voted: votes.size, total: online().length, left: voteDeadline ? Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000)) : null,
     };
@@ -448,7 +482,7 @@ function screenFor(p) {
   return {
     t: 'screen', screen: 'results',
     rank: r ? r.rank : null, of: current?.results?.length || 0, label: r ? r.label : '', pts: r ? r.pts : 0,
-    wait: Math.max(0, Math.ceil((resultsAt + RESULTS_MIN - Date.now()) / 1000)), canFinal: history.length > 0,
+    wait: Math.max(0, Math.ceil((resultsAt + RESULTS_MIN - Date.now()) / 1000)), canFinal: history.length > 0 && p === leader(),
   };
 }
 
@@ -459,6 +493,7 @@ function pushScreens() {
 // ---------------------------------------------------------------- games
 
 function startGame(id) {
+  $('#drawFx').classList.add('hidden');
   const def = GAMES.find(g => g.id === id);
   const on = online();
   if (!def || on.length === 0) return;
@@ -476,6 +511,8 @@ function startGame(id) {
   });
   mode = 'game';
   music.stop();
+  $('#backBtn').textContent = '🏠 Salir al menú';
+  $('#backBtn').classList.remove('hidden');
   show('stage');
   resize();
   pushScreens();
@@ -505,6 +542,7 @@ function finishGame(ranking) {
   recordStats(current.results);
   current.scene = createResults({ def: current.def, results: current.results, players });
   mode = 'results';
+  $('#backBtn').textContent = '↩ Volver al menú';
   $('#backBtn').classList.remove('hidden');
   pushScreens();
   if (XMAS) sfx.jingle(); else sfx.fanfare();
@@ -563,6 +601,7 @@ function showFinal() {
   mode = 'final';
   show('stage');
   resize();
+  $('#backBtn').textContent = '↩ Volver al menú';
   $('#backBtn').classList.remove('hidden');
   $('#resetBtn').classList.remove('hidden');
   pushScreens();
@@ -581,6 +620,7 @@ function toLobby() {
   $('#resetBtn').classList.add('hidden');
   clearTimeout(resultsTimer);
   mode = 'lobby';
+  if (current) current.ended = true; // a game left halfway can no longer finish
   current = null;
   votes.clear();
   voteDeadline = 0;
@@ -816,7 +856,10 @@ $('#games').addEventListener('click', e => {
   const btn = e.target.closest('.game');
   if (btn && !btn.disabled) startGame(btn.dataset.id === SURPRISE.id ? surprisePick()?.id : btn.dataset.id);
 });
-$('#backBtn').addEventListener('click', toLobby);
+$('#backBtn').addEventListener('click', () => {
+  if (mode === 'game' && !confirm('¿Salir de este juego y volver al menú? No contará para la clasificación.')) return;
+  toLobby();
+});
 $('#finalBtn').addEventListener('click', showFinal);
 function musicLabel() { $('#mus').textContent = music.on() ? '🎵 Música' : '🎵 Sin música'; $('#mus').classList.toggle('off', !music.on()); }
 $('#mus').addEventListener('click', e => {

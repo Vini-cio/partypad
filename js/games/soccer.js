@@ -13,7 +13,7 @@ const GOAL = 260, SPEED = 380, KICK = 1150, KICK_CD = 0.45;
 const DURATION = 90;
 
 export default {
-  id: 'soccer',
+  id: 'soccer', minPlayers: 2,
   name: 'Fútbol en la nieve',
   emoji: '⚽',
   color: '#43a047',

@@ -107,13 +107,21 @@ Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión
 
 ## La noche de juegos
 
-- **Votación**: cada móvil vota el siguiente juego; si hay empate se sortea. La opción **🎲 Sorpresa** elige un juego
+- **Votación**: cada móvil vota el siguiente juego. Cuando todos han votado (o se acaba el tiempo), la tele hace el
+  sorteo: una ruleta recorre los juegos votados y se para en el ganador (si hay empate, gira solo entre los empatados).
+  Si solo hay un jugador no hay votación ni sorteo: el juego que elige empieza al momento.
+  Los juegos de enfrentarse (bolas de nieve, almohadas, sumo, fútbol, voleibol, hockey, petardos, bola gigante)
+  piden al menos 2 jugadores. La opción **🎲 Sorpresa** elige un juego
   al azar, primero entre los que aún no se han jugado. Los juegos ya jugados salen marcados con ✓ en la tele y en el móvil.
 - **Cuenta atrás**: mientras la tele presenta el juego, cada móvil explica en qué consiste y qué mando usa.
 - **🏆 Podio final**: el botón de la tele (aparece tras el primer juego) muestra el podio con los puntos de toda la noche
   y los premios (más victorias, siempre en el podio, gran remontada, farolillo rojo). «Nueva partida» pone todo a cero.
-- **Desde el móvil**: en la votación y en los resultados hay un botón para abrir el podio final en la tele, y desde el
-  podio cualquiera puede volver al menú.
+- **Desde el móvil**: el primer jugador de la sala tiene en la votación y en los resultados un botón para abrir el podio
+  final en la tele; desde el podio cualquiera puede volver al menú.
+- **Salir de un juego**: en la tele, el botón «🏠 Salir al menú» corta el juego en curso (pide confirmación y no puntúa).
+- **Sonido y vibración en el móvil**: cada botón hace clic y vibra; suena al empezar el juego, cuando te toca, al votar,
+  con los golpes del juego y al ganar. 🔊 en el menú del móvil lo silencia. Android vibra siempre; el iPhone no tiene
+  vibración en Safari, pero desde iOS 18 da un toque háptico al pulsar.
 - **Pausa tras los resultados**: el botón del móvil para volver al menú se bloquea 6 segundos (y la tele ignora antes
   ese aviso), y los votos de los primeros 1,5 s del menú no cuentan. Así quien sigue aporreando la pantalla no se salta
   quién ha ganado.
@@ -121,7 +129,8 @@ Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión
   juego y en los resultados; se calla durante los juegos. El botón 🎵 la quita y se recuerda.
 - **El móvil, en horizontal**: todos los mandos están pensados para el móvil tumbado. En Android, al unirse pasa a
   pantalla completa y se bloquea en horizontal. Si la pantalla se queda en vertical (giro automático bloqueado o
-  iPhone), durante los juegos el mando se dibuja girado 90° y basta con tumbar el móvil. El doble toque y el pellizco no
+  iPhone), todo se dibuja girado 90° desde que te unes (menú, mandos, resultados) y basta con tumbar el móvil; solo las
+  pantallas de escribir se quedan en vertical, porque el teclado sale en vertical. El doble toque y el pellizco no
   hacen zoom (el iPhone ignora `user-scalable=no`, así que se bloquea por código en `controller.js`).
 - **En la tele**, la lista de juegos se desplaza a mano (rueda, arrastrar o táctil) y se filtra con las pestañas de categoría.
 

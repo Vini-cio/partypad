@@ -13,7 +13,7 @@ const R0 = 34, R_MAX = 150;
 const DURATION = 50;
 
 export default {
-  id: 'bigball',
+  id: 'bigball', minPlayers: 2,
   name: 'Bola de nieve gigante',
   emoji: '⛄',
   color: '#90caf9',

@@ -16,7 +16,7 @@ const DURATION = 150;
 const SPAWNS = [[0, 0], [14, 8], [14, 0], [0, 8], [7, 0], [7, 8], [0, 4], [14, 4]];
 
 export default {
-  id: 'bomber',
+  id: 'bomber', minPlayers: 2,
   name: 'Petardos',
   emoji: '🧨',
   color: '#ff7043',

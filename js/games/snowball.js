@@ -17,7 +17,7 @@ const STUN = 1.1;
 const DURATION = 50;
 
 export default {
-  id: 'snowball',
+  id: 'snowball', minPlayers: 2,
   name: 'Guerra de bolas de nieve',
   emoji: '☃️',
   color: '#7fd3ff',

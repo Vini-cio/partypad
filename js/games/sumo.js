@@ -12,7 +12,7 @@ const SPEED = 340, DASH = 720, DASH_T = 0.18, DASH_CD = 1.3;
 const R0 = 400, R_MIN = 150, SHRINK_FROM = 12, DURATION = 75;
 
 export default {
-  id: 'sumo',
+  id: 'sumo', minPlayers: 2,
   name: 'Sumo en el hielo',
   emoji: '🥋',
   color: '#4fc3f7',

@@ -184,6 +184,7 @@ button.ghost {
   inset: auto; top: 0; left: var(--pw, 100vw); width: var(--ph, 100vh); height: var(--pw, 100vw);
   transform-origin: 0 0; transform: rotate(90deg);
 }
+.pad.rot .view { touch-action: none !important; }
 .pad .view {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
   align-items: center; gap: 16px; text-align: center;
@@ -621,3 +622,34 @@ html.xmas body {
 /* a fixed grid of pads (e.g. 3×3 chimneys) that keeps its shape in both orientations */
 .pads.cols { grid-template-columns: repeat(var(--cols), 1fr) !important; grid-auto-rows: 1fr; }
 .pads.cols button { min-height: 0; padding: 4px; }
+
+/* ------------------------------------------------------------ TV: the draw of the next game */
+.draw-fx {
+  position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  background: radial-gradient(circle at 50% 55%, #0000 0 30%, #0009 70%), #0006; backdrop-filter: blur(3px); animation: fadeIn .25s;
+}
+.draw-title { font-size: 46px; font-weight: 700; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.draw-card {
+  width: min(420px, 70vw); aspect-ratio: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: #fff; border: 7px solid var(--ink); border-radius: 36px; box-shadow: 0 14px 0 var(--ink), 0 0 0 14px var(--c, #ffd34d);
+  text-align: center; padding: 20px;
+}
+.draw-card .dg {
+  display: grid; place-items: center; width: 140px; height: 140px; border-radius: 34px; font-size: 86px;
+  background: var(--c); border: 5px solid var(--ink);
+}
+.draw-card b { font-size: 34px; line-height: 1.1; }
+.draw-card small { font-size: 20px; color: var(--soft); }
+.draw-card.step { animation: reelStep .14s ease-out; }
+@keyframes reelStep { from { transform: translateY(-18px) scale(.96); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.draw-fx.win .draw-card { animation: winPop .6s cubic-bezier(.3, 1.6, .5, 1); box-shadow: 0 14px 0 var(--ink), 0 0 0 14px var(--c), 0 0 80px 30px #ffe680; }
+.draw-fx.win .draw-title { animation: pop .4s; }
+@keyframes winPop { 0% { transform: scale(.8) rotate(-3deg); } 60% { transform: scale(1.12) rotate(2deg); } 100% { transform: scale(1.04); } }
+
+/* phone: sound on/off in the lobby */
+.mini-snd {
+  position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 3;
+  width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 22px; background: #fff;
+  border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}

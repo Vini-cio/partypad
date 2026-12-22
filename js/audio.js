@@ -92,6 +92,10 @@ export const sfx = {
   fake() { tone(520, 0.18, { type: 'triangle', vol: 0.12, to: 380 }); },
   finish() { notes([523, 659, 784, 1047], 0.08, { vol: 0.1 }); },
   hurry() { tone(880, 0.07, { vol: 0.09 }); },
+  // phone controller sounds
+  click() { if (limit('click', 35)) tone(1100 + Math.random() * 120, 0.05, { type: 'triangle', vol: 0.09, to: 800 }); },
+  ping() { tone(880, 0.09, { type: 'triangle', vol: 0.14 }); tone(1320, 0.22, { type: 'triangle', vol: 0.14, at: 0.09 }); },
+  bump() { if (limit('bump', 60)) tone(200, 0.12, { type: 'triangle', vol: 0.16, to: 90 }); },
   fanfare() {
     notes([523, 523, 523, 659, 784, 659, 784, 1047], 0.11, { vol: 0.09 });
     notes([262, 262, 262, 330, 392, 330, 392, 523], 0.11, { type: 'triangle', vol: 0.12 });

@@ -8,6 +8,7 @@ import { sfx } from '../audio.js';
 import { scoreStrip, timer, hurry, elimRanking } from './kit.js';
 
 const W = 1000;
+const MIN_ZOOM = 0.6; // how far the camera may pull back to keep everybody on screen
 const R = 24;
 const GRAV = 2100, JUMP = -1080, RUN = 430;
 const DURATION = 75;
@@ -40,7 +41,7 @@ export default {
     const ps = api.players.map((p, i) => ({ p, x: W / 2 + (i - (n - 1) / 2) * 70, y: 0, vx: 0, vy: 0, ix: 0, ground: true, jumpBuf: 0, coyote: 0, out: false, outAt: 0, best: 0, walk: 0, seed: p.seed }));
     const fx = new FX();
     const tick = { last: 99 };
-    let t = 0, lava = 220, cam = 0, ended = false, VH = 900, endAt = null;
+    let t = 0, lava = 220, cam = 0, zoom = 1, ended = false, VH = 900, endAt = null;
     const alive = () => ps.filter(s => !s.out);
 
     function end() {
@@ -69,8 +70,15 @@ export default {
         hurry(tick, left);
         // the lava starts after 6 s and speeds up
         if (t > 6) lava -= (38 + (t - 6) * 2) * dt;
-        const highest = Math.min(...alive().map(s => s.y), lava);
-        cam += (Math.min(highest + VH * 0.15, lava + 120) - VH * 0.6 - cam) * Math.min(1, dt * 3);
+        // The camera frames everybody still alive: it zooms out (down to MIN_ZOOM) when they spread apart,
+        // and if they still do not fit it keeps the lowest one and the lava in view (the leader gets an arrow).
+        const al = alive();
+        const top = (al.length ? Math.min(...al.map(s => s.y)) : lava) - 250;
+        const bottom = Math.min((al.length ? Math.max(...al.map(s => s.y)) : lava) + 110, lava + 140);
+        zoom += (clamp(VH / Math.max(1, bottom - top), MIN_ZOOM, 1) - zoom) * Math.min(1, dt * 4);
+        const viewH = VH / zoom;
+        const want = bottom - top <= viewH ? (top + bottom) / 2 - viewH / 2 : bottom - viewH;
+        cam += (want - cam) * Math.min(1, dt * 3);
         while (topY > cam - 400) addRow();
         for (const p of plats) if (p.move) { p.x += p.move * dt; if (p.x < 0 || p.x + p.w > W) { p.move *= -1; p.x = clamp(p.x, 0, W - p.w); } }
         for (const s of ps) {
@@ -106,8 +114,9 @@ export default {
         while (plats.length > 6 && plats[1].y > lava + 300) plats.splice(1, 1);
       },
       draw(g, w, h) {
-        const s = Math.min(h / 900, w / (W + 80));
-        VH = h / s;
+        const s0 = Math.min(h / 900, w / (W + 80));
+        VH = h / s0;
+        const s = s0 * zoom, viewH = VH / zoom;
         const ox0 = (w / s - W) / 2;
         const bg = g.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#2a1640'); bg.addColorStop(1, '#6b2340');
@@ -118,9 +127,9 @@ export default {
         g.scale(s, s);
         g.translate(ox0, -cam);
         // walls
-        g.fillStyle = '#3a2a4a'; g.fillRect(-60, cam - 10, 60, VH + 20); g.fillRect(W, cam - 10, 60, VH + 20);
+        g.fillStyle = '#3a2a4a'; g.fillRect(-60, cam - 10, 60, viewH + 20); g.fillRect(W, cam - 10, 60, viewH + 20);
         for (const p of plats) {
-          if (p.y < cam - 40 || p.y > cam + VH + 40) continue;
+          if (p.y < cam - 40 || p.y > cam + viewH + 40) continue;
           roundRect(g, p.floor ? -10 : p.x, p.y, p.floor ? W + 20 : p.w, p.floor ? 400 : 26, 10);
           g.fillStyle = p.move ? '#9b6bd6' : '#7a6a8f'; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
           if (!p.floor) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(p.x + 8, p.y + 4, p.w - 16, 5); }
@@ -141,6 +150,16 @@ export default {
         for (let i = 0; i < 6; i++) { const bx = ((i * 173 + t * 40) % (W + 40)); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(bx, lava + 30 + (i % 3) * 30, 6 + (i % 2) * 4, 0, Math.PI * 2); g.fill(); }
         fx.draw(g);
         g.restore();
+        // whoever is above the screen: an arrow with their name at the top edge
+        for (const pl of ps) {
+          if (pl.out || pl.y - R * 2 > cam) continue;
+          const sx = ox + (pl.x + ox0) * s, sy = 70;
+          g.save();
+          g.fillStyle = pl.p.color; g.strokeStyle = INK; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(sx, sy - 22); g.lineTo(sx + 18, sy); g.lineTo(sx - 18, sy); g.closePath(); g.fill(); g.stroke();
+          g.restore();
+          text(g, `${pl.p.name} ${Math.round(pl.best / 100)}m`, sx, sy + 18, 15, { fill: pl.p.color });
+        }
         scoreStrip(g, ps, '🌋', p => (p.out ? p.outAt : 1e4) + p.best / 1e4, { text: p => (p.out ? '🔥' : `${Math.round(p.best / 100)}m`), dim: p => p.out });
         timer(g, w, DURATION - t);
       },
