@@ -1,6 +1,7 @@
 // Voleibol caliente: two teams and a burning ball. Move and jump: the ball bounces off you towards
 // the net. If it lands on your side, the other team scores. It gets hotter (faster) with every hit.
 import { text, roundRect, INK } from './gfx.js';
+import { sky, mountains, snowGround } from './art.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
@@ -128,15 +129,23 @@ export default {
       },
       draw(g, w, h) {
         const s = Math.min(w / W, h / 900);
-        const sky = g.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#ff9a5a'); sky.addColorStop(1, '#ffd29a');
-        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        sky(g, w, h, t, 'dusk', { sunX: 0.5, sunY: 0.32 });
+        mountains(g, w, (h - 900 * s) / 2 + GROUND * s, { mood: 'dusk', height: h * 0.3 });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate((w - W * s) / 2 + ox, (h - 900 * s) / 2 + oy);
         g.scale(s, s);
-        g.fillStyle = '#ffe0a3'; g.fillRect(-200, GROUND, W + 400, 200);
-        g.fillStyle = INK; g.fillRect(-200, GROUND - 3, W + 400, 6);
+        g.save(); g.translate(-200, 0); snowGround(g, W + 400, GROUND, 200, t, { bump: 0 }); g.restore();
+        // a torch at each end of the court
+        for (const x of [40, W - 40]) {
+          g.fillStyle = '#6b3f23'; g.fillRect(x - 6, GROUND - 150, 12, 150); g.lineWidth = 3; g.strokeStyle = INK; g.strokeRect(x - 6, GROUND - 150, 12, 150);
+          g.fillStyle = '#4a2c18'; g.fillRect(x - 14, GROUND - 160, 28, 14); g.strokeRect(x - 14, GROUND - 160, 28, 14);
+          for (let k = 0; k < 3; k++) {
+            const f = Math.sin(t * 12 + k * 2 + x) * 4;
+            g.fillStyle = ['#ff5a1f', '#ff9a1f', '#ffe066'][k];
+            g.beginPath(); g.moveTo(x - 14 + k * 4, GROUND - 160); g.quadraticCurveTo(x + f, GROUND - 210 + k * 14, x + 14 - k * 4, GROUND - 160); g.fill();
+          }
+        }
         // court halves
         g.fillStyle = 'rgba(232,40,59,.12)'; g.fillRect(0, GROUND, NET_X, 80);
         g.fillStyle = 'rgba(63,167,255,.15)'; g.fillRect(NET_X, GROUND, NET_X, 80);

@@ -92,6 +92,18 @@ js/games/<juego>.js un fichero por minijuego
 | 🎣 Pesca en el hielo | botón | Toca cuando se hunda el flotador; los peces grandes pelean y hay que tocar rápido |
 | 👻 Fantasma pilla-pilla | joystick + 💨 | El fantasma persigue al resto y quien es tocado se convierte; cada segundo como persona puntúa |
 
+## La noche de juegos
+
+- **Votación**: cada móvil vota el siguiente juego; si hay empate se sortea. La opción **🎲 Sorpresa** elige un juego
+  al azar, primero entre los que aún no se han jugado. Los juegos ya jugados salen marcados con ✓ en la tele y en el móvil.
+- **Cuenta atrás**: mientras la tele presenta el juego, cada móvil explica en qué consiste y qué mando usa.
+- **🏆 Podio final**: el botón de la tele (aparece tras el primer juego) muestra el podio con los puntos de toda la noche
+  y los premios (más victorias, siempre en el podio, gran remontada, farolillo rojo). «Nueva partida» pone todo a cero.
+- **El móvil, en horizontal**: todos los mandos están pensados para el móvil tumbado. En Android, al unirse pasa a
+  pantalla completa y se bloquea en horizontal; en iPhone sale un aviso para girarlo. El doble toque y el pellizco no
+  hacen zoom (el iPhone ignora `user-scalable=no`, así que se bloquea por código en `controller.js`).
+- **En la tele**, la lista de juegos se desplaza a mano (rueda, arrastrar o táctil) y se filtra con las pestañas de categoría.
+
 ## Probarlo en local
 
 ```bash
@@ -149,6 +161,8 @@ y la última el resto del año. `js/games/kit.js` tiene ayudas para los juegos d
 temporizador y clasificación de los juegos de eliminación).
 Los juegos de «mira la tele y pulsa el botón correcto» (jersey, gorros, luces) comparten el flujo de rondas de
 `js/games/quick.js`: el juego solo define cómo es cada ronda y cómo se dibuja.
+Para los decorados de invierno usa `js/games/art.js`: cielo (`sky`), montañas, abetos nevados (`pine`), suelo de nieve,
+`winterScene` (todo junto) y un muñeco de nieve completo (`drawSnowman`) que puede sujetar algo con la mano.
 Los textos de los juegos de hablar (preguntas, frases, regalos, mímicas, palabras prohibidas) están en `js/games/content.js`.
 
 Para que se vea como el resto, dibuja a los jugadores con `drawBuddy()` (de `buddy.js`), usa `FX` para los efectos

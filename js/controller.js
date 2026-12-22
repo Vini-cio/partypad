@@ -28,6 +28,33 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+// ---------------------------------------------------------------- no zoom
+// iPhones ignore user-scalable=no, so a quick second tap would zoom the page in the middle of a game.
+// Swallow double taps and pinch gestures (text fields keep working).
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouchEnd < 350 && !e.target.closest?.('input, textarea')) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+
+// ---------------------------------------------------------------- landscape
+// The controllers are made for a phone held sideways. Where the browser allows it (Android), joining
+// goes full screen and locks landscape; elsewhere a tip asks to turn the phone once.
+function goLandscape() {
+  const el = document.documentElement;
+  if (!screen.orientation?.lock || !el.requestFullscreen || matchMedia('(display-mode: fullscreen)').matches) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
+}
+let rotateTipShown = false;
+function rotateTip() {
+  if (rotateTipShown || !matchMedia('(orientation: portrait)').matches) return;
+  rotateTipShown = true;
+  setTimeout(() => toast('🔄 Gira el móvil: se juega mejor en horizontal'), 600);
+}
+
 // ---------------------------------------------------------------- views
 
 function view(id) {
@@ -205,19 +232,26 @@ let taps = 0;
 function render(m) {
   stickReset();
   hud(['tap', 'stick', 'pads'].includes(m.screen), m.game || '');
+  if (['tap', 'stick', 'pads', 'draw'].includes(m.screen)) rotateTip();
   const same = currentScreen === m.screen;
   currentScreen = m.screen;
   switch (m.screen) {
     case 'lobby':
       mood = 'happy';
-      $('#gamePick').innerHTML = [...(m.cats || [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad']]), [undefined, '']].map(([cat, title]) => {
+      const sp = m.surprise;
+      $('#gamePick').innerHTML = (sp ? `
+        <button data-game="${sp.id}" class="surprise ${sp.id === m.myVote ? 'mine' : ''}" style="--c:${sp.color}">
+          <span class="gi">${sp.emoji}</span>
+          <span class="gn">${esc(sp.name)}<small>${sp.fresh ? `Uno al azar de los ${sp.fresh} sin jugar` : 'Uno al azar'}</small></span>
+          ${sp.votes ? `<b class="gv">${sp.votes}</b>` : ''}
+        </button>` : '') + [...(m.cats || [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad']]), [undefined, '']].map(([cat, title]) => {
         const known = (m.cats || []).map(c => c[0]);
         const list = m.games.filter(g => cat === undefined ? !known.includes(g.cat) && g.cat !== 'social' && g.cat !== 'accion' : g.cat === cat);
         return list.length ? (title ? `<h3 class="gcat">${title}</h3>` : '') + list.map(g => `
         <button data-game="${g.id}" class="${g.id === m.myVote ? 'mine' : ''}" style="--c:${g.color || '#fff'}" ${g.ok ? '' : 'disabled'}>
           <span class="gi">${g.emoji}</span>
           <span class="gn">${esc(g.name)}</span>
-          ${g.ok ? '' : `<small>mín. ${g.min} jugadores</small>`}
+          ${g.ok ? (g.played ? `<small class="gp">✓ jugado${g.played > 1 ? ` ×${g.played}` : ''}</small>` : '') : `<small>mín. ${g.min} jugadores</small>`}
           ${g.votes ? `<b class="gv">${g.votes}</b>` : ''}
         </button>`).join('') : '';
       }).join('');
@@ -340,6 +374,7 @@ $('#joinForm').addEventListener('submit', e => {
   joinName = n.slice(0, 14);
   localStorage.setItem('pp-name', joinName);
   keepAwake();
+  goLandscape();
   connect();
 });
 

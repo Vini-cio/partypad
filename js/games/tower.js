@@ -1,6 +1,7 @@
 // Torre de regalos: one shared tower. In turns, each player drops the swinging present with a tap.
 // The part that hangs over falls off; miss completely and you are out. Last one standing wins.
 import { text, badge, panel, INK, shade } from './gfx.js';
+import { sky, mountains, pine, snowGround } from './art.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
@@ -136,16 +137,20 @@ export default {
       },
       draw(g, w, h) {
         W = w;
-        const sky = g.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#16213e'); sky.addColorStop(1, '#3b4a7a');
-        g.fillStyle = sky; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + 0.3 * Math.sin(total * 2 + i)})`; g.fillRect((i * 331) % w, ((i * 197) % h) * 0.7 + (cam * 0.2) % 60, 3, 3); }
+        sky(g, w, h, total, 'night', { sunX: 0.85, sunY: 0.18 });
+        // the mountains sink slower than the tower grows (parallax)
+        mountains(g, w, h - 60 + cam * 0.3, { mood: 'night', height: h * 0.32 });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(w / 2 + ox, h - 90 + cam + oy);
         // ground
-        g.fillStyle = '#f2f9ff'; g.fillRect(-w, 0, w * 2, 400);
-        g.fillStyle = INK; g.fillRect(-w, 0, w * 2, 5);
+        for (const [x, sz] of [[-w * 0.42, 120], [-w * 0.3, 80], [w * 0.32, 100], [w * 0.44, 140]]) pine(g, x, 6, sz, { dark: true });
+        g.save(); g.translate(-w, 0); snowGround(g, w * 2, 0, 400, total, { bump: 4 }); g.restore();
+        // warm light from a little house next to the tower
+        g.fillStyle = '#7a4b2a'; g.fillRect(w * 0.18, -70, 90, 70); g.lineWidth = 4; g.strokeStyle = INK; g.strokeRect(w * 0.18, -70, 90, 70);
+        g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(w * 0.18 - 14, -68); g.lineTo(w * 0.18 + 45, -112); g.lineTo(w * 0.18 + 104, -68); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w * 0.18 + 10, -82); g.lineTo(w * 0.18 + 45, -108); g.lineTo(w * 0.18 + 80, -82); g.lineTo(w * 0.18 + 45, -98); g.closePath(); g.fill();
+        g.fillStyle = `rgba(255,210,110,${0.85 + 0.15 * Math.sin(total * 3)})`; g.fillRect(w * 0.18 + 18, -50, 24, 22); g.strokeRect(w * 0.18 + 18, -50, 24, 22);
         const drawBox = (x, y, bw, c, rot = 0) => {
           g.save();
           g.translate(x, -y - BOX_H / 2);

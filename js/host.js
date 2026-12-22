@@ -6,7 +6,7 @@ import { drawBuddy } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
 import { text, panel, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
-import { createResults } from './results.js';
+import { createResults, createFinal } from './results.js';
 import tapRace from './games/tapRace.js';
 import reflex from './games/reflex.js';
 import stars from './games/stars.js';
@@ -79,12 +79,24 @@ const $ = s => document.querySelector(s);
 const players = new Map(); // pid → { pid, name, color, style, seed, conn, score, joinedAt, gone }
 let peer = null;
 let code = '';
-let mode = 'lobby'; // lobby | game | results
+let mode = 'lobby'; // lobby | game | results | final
 let current = null; // { def, inst, phase, t, goT, ids, ended, results, scene }
 let resultsTimer = null;
 const votes = new Map(); // pid → game id, for the next game
 let voteDeadline = 0; // ms timestamp, 0 = no vote running
-let deciding = null; // { tied: [defs], winner: def, t0, dur }
+let deciding = null; // { tied: [defs], winner: def, t0, dur, surprise }
+// What has been played tonight: game id → times, and the order (for the surprise pick and the final podium).
+const played = new Map();
+let history = [];
+// «🎲 Sorpresa» is voted like a game; if it wins, a random playable game is picked, unplayed ones first.
+const SURPRISE = { id: 'surprise', name: 'Sorpresa', emoji: '🎲', color: '#b46bff' };
+function surprisePick() {
+  const ok = GAMES.filter(canPlay);
+  const fresh = ok.filter(g => !played.has(g.id));
+  const pool = fresh.length ? fresh : ok.filter(g => !history.slice(-5).includes(g.id));
+  const list = pool.length ? pool : ok;
+  return list[Math.floor(Math.random() * list.length)];
+}
 const snow = new Snow(70, 0.75); // over the games at Christmas
 const lobbySnow = new Snow(110, 0.9);
 
@@ -271,15 +283,15 @@ function voteCount(id) {
   for (const v of votes.values()) if (v === id) n++;
   return n;
 }
-const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, cat: g.cat, min: g.minPlayers || 1, ok: canPlay(g), votes: voteCount(g.id) }));
+const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji, color: g.color, cat: g.cat, min: g.minPlayers || 1, ok: canPlay(g), votes: voteCount(g.id), played: played.get(g.id) || 0 }));
 
 // ---------------------------------------------------------------- voting the next game
 
 function castVote(p, id) {
   if (mode !== 'lobby' || deciding || !p.conn) return;
-  const def = GAMES.find(g => g.id === id);
+  const def = id === SURPRISE.id ? SURPRISE : GAMES.find(g => g.id === id);
   if (!def) return;
-  if (!canPlay(def)) {
+  if (def !== SURPRISE && !canPlay(def)) {
     send(p.conn, { t: 'toast', text: `${def.name}: hacen falta ${def.minPlayers} jugadores`, kind: 'no' });
     return;
   }
@@ -303,11 +315,19 @@ function checkVotes() {
 
 function decide() {
   const tally = GAMES.filter(canPlay).map(g => [g, voteCount(g.id)]).filter(([, n]) => n > 0);
+  // the surprise votes go to a random game, which then competes like any other
+  const nSurprise = voteCount(SURPRISE.id);
+  let surprise = null;
+  if (nSurprise) {
+    surprise = surprisePick();
+    const row = tally.find(([g]) => g === surprise);
+    if (row) row[1] += nSurprise; else tally.push([surprise, nSurprise]);
+  }
   if (!tally.length) { voteDeadline = 0; votes.clear(); renderLobby(); pushScreens(); return; }
   const max = Math.max(...tally.map(([, n]) => n));
   const tied = tally.filter(([, n]) => n === max).map(([g]) => g);
   const winner = tied[Math.floor(Math.random() * tied.length)];
-  deciding = { tied, winner, t0: Date.now(), dur: tied.length > 1 ? ROULETTE_TIME : 1300, lastPick: null };
+  deciding = { tied, winner, t0: Date.now(), dur: tied.length > 1 ? ROULETTE_TIME : 1300, lastPick: null, surprise: winner === surprise };
   voteDeadline = 0;
   if (tied.length > 1) sfx.drum(); else sfx.correct();
   pushScreens();
@@ -382,21 +402,32 @@ function screenFor(p) {
   if (mode === 'lobby') {
     if (deciding) {
       const tie = deciding.tied.length > 1;
+      if (!tie && deciding.surprise) return { t: 'screen', screen: 'msg', text: `🎲 Sorpresa: ${deciding.winner.emoji} ${deciding.winner.name}`, sub: 'Prepárate…' };
       return { t: 'screen', screen: 'msg', text: tie ? '🎲 ¡Empate!' : `¡Gana ${deciding.winner.emoji} ${deciding.winner.name}!`, sub: tie ? `Sorteo entre ${deciding.tied.map(g => g.name).join(' y ')}… ¡mira la tele!` : 'Prepárate…' };
     }
     return {
       t: 'screen', screen: 'lobby', cats: CATS, games: gameList(), myVote: votes.get(p.pid) || null,
+      surprise: { ...SURPRISE, votes: voteCount(SURPRISE.id), fresh: GAMES.filter(g => canPlay(g) && !played.has(g.id)).length },
       voted: votes.size, total: online().length, left: voteDeadline ? Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000)) : null,
     };
   }
   if (mode === 'game') {
     if (!current.ids.has(p.pid)) return { t: 'screen', screen: 'msg', text: 'Partida en curso', sub: 'Entrarás en la siguiente 🙌' };
-    if (current.phase === 'countdown') return { t: 'screen', screen: 'msg', text: '¡Prepárate!', sub: `${current.def.emoji} ${current.def.name}`, look: true };
+    if (current.phase === 'countdown') {
+      const d = current.def;
+      const how = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' }[d.controls] || '';
+      return { t: 'screen', screen: 'msg', text: `${d.emoji} ${d.name}`, sub: `${d.desc}${how ? ` · ${how}` : ''}`, how: true, look: true };
+    }
     const custom = current.inst.screenFor?.(p.pid);
     const d = current.def;
     const game = `${d.emoji} ${d.name}`;
     if (custom) return { game, ...custom };
     return { t: 'screen', screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint, game };
+  }
+  if (mode === 'final') {
+    const me = current.ranks.find(r => r.p === p);
+    const mine = current.awards.filter(a => a.who.includes(p)).map(a => `${a.icon} ${a.title}`);
+    return { t: 'screen', screen: 'msg', text: me ? `🏆 Quedaste ${me.rank}º de ${current.ranks.length}` : '🏆 ¡Gran final!', sub: `${p.score} pts en ${history.length} juego${history.length === 1 ? '' : 's'}${mine.length ? ' · ' + mine.join(' · ') : ''}`, look: true };
   }
   // results
   const r = current?.results?.find(r => r.id === p.pid);
@@ -452,6 +483,9 @@ function finishGame(ranking) {
     r.rank = i > 0 && all[i - 1].pts === r.pts ? all[i - 1].rank : i + 1;
     players.get(r.id).score += r.pts;
   });
+  played.set(current.def.id, (played.get(current.def.id) || 0) + 1);
+  history.push(current.def.id);
+  recordStats(current.results);
   current.scene = createResults({ def: current.def, results: current.results, players });
   mode = 'results';
   $('#backBtn').classList.remove('hidden');
@@ -460,7 +494,71 @@ function finishGame(ranking) {
   resultsTimer = setTimeout(toLobby, RESULTS_TIMEOUT);
 }
 
+// ---------------------------------------------------------------- tonight's stats and the final podium
+
+function recordStats(results) {
+  for (const r of results) {
+    const p = players.get(r.id);
+    if (!p) continue;
+    p.stats ??= { wins: 0, podiums: 0, games: 0, worst: 0 };
+    p.stats.games++;
+    if (r.rank === 1) p.stats.wins++;
+    if (r.rank <= 3) p.stats.podiums++;
+  }
+  // the worst overall place each player has been in, for the comeback award
+  if (history.length >= 2) overallRanks().forEach(({ p, rank }) => { p.stats ??= { wins: 0, podiums: 0, games: 0, worst: 0 }; p.stats.worst = Math.max(p.stats.worst, rank); });
+}
+function overallRanks() {
+  const list = [...players.values()].sort((a, b) => b.score - a.score);
+  return list.map((p, i) => ({ p, rank: i > 0 && list[i - 1].score === p.score ? list.findIndex(q => q.score === p.score) + 1 : i + 1 }));
+}
+function awards() {
+  const ranks = overallRanks();
+  const st = p => p.stats || { wins: 0, podiums: 0, games: 0, worst: 0 };
+  const out = [];
+  const best = (fn, min) => {
+    const top = Math.max(...ranks.map(({ p }) => fn(p)));
+    return top >= min ? ranks.filter(({ p }) => fn(p) === top).map(({ p }) => p) : [];
+  };
+  const wins = best(p => st(p).wins, 1);
+  if (wins.length) out.push({ icon: '🥇', title: 'Más victorias', who: wins, detail: `${st(wins[0]).wins} juego${st(wins[0]).wins > 1 ? 's' : ''} ganado${st(wins[0]).wins > 1 ? 's' : ''}` });
+  const pods = best(p => st(p).podiums, 2);
+  if (pods.length) out.push({ icon: '🏅', title: 'Siempre en el podio', who: pods, detail: `${st(pods[0]).podiums} podios` });
+  const climb = new Map(ranks.map(({ p, rank }) => [p, st(p).worst - rank]));
+  const up = best(p => climb.get(p), 2);
+  if (up.length) out.push({ icon: '🚀', title: 'Gran remontada', who: up, detail: `subió ${climb.get(up[0])} puestos` });
+  const lastRank = ranks[ranks.length - 1]?.rank || 1;
+  if (ranks.length >= 3 && lastRank > 1) {
+    const last = ranks.filter(r => r.rank === lastRank).map(r => r.p);
+    out.push({ icon: '🐢', title: 'Farolillo rojo', who: last, detail: '¡el año que viene es tuyo!' });
+  }
+  return out;
+}
+
+function showFinal() {
+  if (!history.length || mode === 'game') return;
+  clearTimeout(resultsTimer);
+  votes.clear(); voteDeadline = 0; deciding = null;
+  const ranks = overallRanks();
+  current = { final: true, ranks, awards: awards() };
+  current.scene = createFinal({ ranks, awards: current.awards, games: history.length });
+  mode = 'final';
+  show('stage');
+  resize();
+  $('#backBtn').classList.remove('hidden');
+  $('#resetBtn').classList.remove('hidden');
+  pushScreens();
+  sfx.fanfare();
+}
+function resetNight() {
+  for (const p of players.values()) { p.score = 0; p.stats = null; }
+  played.clear();
+  history = [];
+  toLobby();
+}
+
 function toLobby() {
+  $('#resetBtn').classList.add('hidden');
   clearTimeout(resultsTimer);
   mode = 'lobby';
   current = null;
@@ -484,6 +582,7 @@ function esc(s) {
 }
 
 function renderLobby() {
+  $('#finalBtn').classList.toggle('hidden', !history.length);
   const lead = topScorer();
   const sorted = [...players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
   const now = Date.now();
@@ -501,13 +600,20 @@ function renderLobby() {
   renderTabs();
   const keep = gamesBox.scrollTop;
   const shown = catFilter === 'all' ? CATS : CATS.filter(([cat]) => cat === catFilter);
-  $('#games').innerHTML = shown.map(([cat, title]) => (catFilter === 'all' ? `<h3 class="gcat">${title}</h3>` : '') + GAMES.filter(g => g.cat === cat).map(g => `
-    <button class="game ${voteCount(g.id) ? 'voted' : ''}" data-id="${g.id}" style="--c:${g.color}" title="${esc(g.desc)}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
+  const nSurprise = voteCount(SURPRISE.id);
+  const surpriseTile = `
+    <button class="game surprise ${nSurprise ? 'voted' : ''}" data-id="${SURPRISE.id}" style="--c:${SURPRISE.color}" title="Un juego al azar, primero los que no se han jugado">
+      <span class="band"><span class="emoji">🎲</span></span>
+      <span class="votes">${[...votes].filter(([, v]) => v === SURPRISE.id).map(([pid]) => `<i style="background:${players.get(pid)?.color}"></i>`).join('')}</span>
+      <span class="gbody"><span class="gname">Sorpresa</span><span class="gctl">🎲 Un juego al azar</span></span>
+    </button>`;
+  $('#games').innerHTML = surpriseTile + shown.map(([cat, title]) => (catFilter === 'all' ? `<h3 class="gcat">${title}</h3>` : '') + GAMES.filter(g => g.cat === cat).map(g => `
+    <button class="game ${voteCount(g.id) ? 'voted' : ''} ${played.has(g.id) ? 'played' : ''}" data-id="${g.id}" style="--c:${g.color}" title="${esc(g.desc)}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
       <span class="band"><span class="emoji">${g.emoji}</span></span>
       <span class="votes">${[...votes].filter(([, v]) => v === g.id).map(([pid]) => `<i style="background:${players.get(pid)?.color}"></i>`).join('')}</span>
       <span class="gbody">
         <span class="gname">${esc(g.name)}</span>
-        <span class="gctl">${ctl[g.controls] || ''}${g.minPlayers > 1 ? ` · mín. ${g.minPlayers}` : ''}</span>
+        <span class="gctl">${ctl[g.controls] || ''}${g.minPlayers > 1 ? ` · mín. ${g.minPlayers}` : ''}${played.has(g.id) ? ` · <span class="gp">✓ jugado${played.get(g.id) > 1 ? ` ×${played.get(g.id)}` : ''}</span>` : ''}</span>
       </span>
     </button>`).join('')).join('');
   if (deciding) deciding.lastPick = null; // the cards were rebuilt: light the current one again
@@ -657,11 +763,11 @@ function frame(now) {
     current.inst.draw(g, cw, ch);
     if (current.phase === 'countdown') drawCountdown(current);
     else if (current.goT > 0) drawGo(current);
-  } else if (mode === 'results' && current?.scene) {
+  } else if ((mode === 'results' || mode === 'final') && current?.scene) {
     current.scene.update(dt);
     current.scene.draw(g, cw, ch);
   }
-  if (XMAS && mode !== 'lobby' && current && current.def.snow !== false) {
+  if (XMAS && mode !== 'lobby' && current && current.def?.snow !== false) {
     snow.update(dt);
     snow.draw(g, cw, ch);
   }
@@ -688,9 +794,11 @@ addEventListener('pointerup', () => { if (drag?.moved) gamesBox.dataset.dragged 
 $('#games').addEventListener('click', e => {
   if (gamesBox.dataset.dragged) { delete gamesBox.dataset.dragged; return; }
   const btn = e.target.closest('.game');
-  if (btn && !btn.disabled) startGame(btn.dataset.id);
+  if (btn && !btn.disabled) startGame(btn.dataset.id === SURPRISE.id ? surprisePick()?.id : btn.dataset.id);
 });
 $('#backBtn').addEventListener('click', toLobby);
+$('#finalBtn').addEventListener('click', showFinal);
+$('#resetBtn').addEventListener('click', resetNight);
 $('#fs').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen?.();
   else document.documentElement.requestFullscreen?.();

@@ -98,7 +98,9 @@ export default {
         if ((left.length === 0 || (left.length === 1 && ps.length > 1)) && endAt === null) endAt = t + 1.5;
       },
       draw(g, w, h) {
-        g.fillStyle = '#1f6fb0'; g.fillRect(0, 0, w, h);
+        const sea = g.createLinearGradient(0, 0, 0, h);
+        sea.addColorStop(0, '#2a86c9'); sea.addColorStop(1, '#0f4a85');
+        g.fillStyle = sea; g.fillRect(0, 0, w, h);
         const { s, ax, ay } = fitWorld(w, h, W, H, 70, 0);
         const [ox, oy] = fx.offset();
         g.save();
@@ -107,12 +109,33 @@ export default {
         // waves
         g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 4;
         for (let i = 0; i < 14; i++) { const y = (i * 70 + t * 20) % (H + 60) - 30; g.beginPath(); for (let x = -20; x < W + 40; x += 40) g.lineTo(x, y + Math.sin(x / 60 + t * 2 + i) * 8); g.stroke(); }
+        // little ice chunks drifting around
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.7 + t * 0.05 * (i % 2 ? 1 : -1), rr = 560 + (i % 3) * 70;
+          const x = CX + Math.cos(a) * rr * 1.25, y = CY + Math.sin(a) * rr * 0.62, sz = 26 + (i % 4) * 12;
+          g.fillStyle = 'rgba(0,30,70,.25)'; g.beginPath(); g.ellipse(x + 4, y + 8, sz, sz * 0.5, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#dff4ff'; g.beginPath();
+          for (let k = 0; k < 6; k++) { const q = k / 6 * Math.PI * 2; const rk = sz * (0.75 + 0.25 * Math.sin(i * 3 + k * 2)); g.lineTo(x + Math.cos(q) * rk, y + Math.sin(q) * rk * 0.55); }
+          g.closePath(); g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+        }
         // sinking players behind the floe
         for (const pl of ps) if (pl.out && pl.fall < 1.2) drawBuddy(g, pl.x, pl.y + pl.fall * 60, R, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, mood: 'ouch', alpha: 1 - pl.fall / 1.2, shadow: false });
         // floe
-        g.fillStyle = '#9fd9f5'; g.beginPath(); g.ellipse(CX, CY + 22, radius, radius / 1.25, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#eaf8ff'; g.beginPath(); g.ellipse(CX, CY, radius, radius / 1.25, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(0,30,70,.3)'; g.beginPath(); g.ellipse(CX + 10, CY + 40, radius * 1.02, radius / 1.25, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#6fbfe6'; g.beginPath(); g.ellipse(CX, CY + 26, radius, radius / 1.25, 0, 0, Math.PI * 2); g.fill();
         g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+        const top = g.createRadialGradient(CX - radius * 0.3, CY - radius * 0.35, radius * 0.1, CX, CY, radius * 1.1);
+        top.addColorStop(0, '#ffffff'); top.addColorStop(0.7, '#e6f6ff'); top.addColorStop(1, '#b6e0f7');
+        g.fillStyle = top; g.beginPath(); g.ellipse(CX, CY, radius, radius / 1.25, 0, 0, Math.PI * 2); g.fill();
+        g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+        // cracks and snow patches on the ice
+        g.strokeStyle = 'rgba(90,160,210,.55)'; g.lineWidth = 3;
+        for (let k = 0; k < 5; k++) {
+          const a = k * 1.3 + 0.4; g.beginPath(); g.moveTo(CX + Math.cos(a) * radius * 0.2, CY + Math.sin(a) * radius * 0.16);
+          g.lineTo(CX + Math.cos(a + 0.15) * radius * 0.55, CY + Math.sin(a + 0.15) * radius * 0.44); g.lineTo(CX + Math.cos(a - 0.05) * radius * 0.8, CY + Math.sin(a - 0.05) * radius * 0.64); g.stroke();
+        }
+        g.fillStyle = 'rgba(255,255,255,.8)';
+        for (let k = 0; k < 6; k++) { const a = k * 1.05 + 0.2; g.beginPath(); g.ellipse(CX + Math.cos(a) * radius * 0.62, CY + Math.sin(a) * radius * 0.5, 34, 12, 0, 0, Math.PI * 2); g.fill(); }
         g.strokeStyle = 'rgba(120,190,230,.6)'; g.lineWidth = 4;
         g.beginPath(); g.ellipse(CX, CY, radius * 0.55, radius * 0.55 / 1.25, 0, 0, Math.PI * 2); g.stroke();
         if (radius < R0 && radius > R_MIN) { g.strokeStyle = `rgba(232,40,59,${0.4 + 0.3 * Math.sin(t * 8)})`; g.lineWidth = 5; g.setLineDash([14, 10]); g.beginPath(); g.ellipse(CX, CY, radius - 6, (radius - 6) / 1.25, 0, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }

@@ -1,6 +1,7 @@
 // El balancín: everyone stands on a giant seesaw over the snow. It tilts with everybody's weight
 // and you slide downhill. Presents fall on it too. Slide off an end and you are out.
 import { text, roundRect, INK } from './gfx.js';
+import { sky, mountains, pine, snowGround } from './art.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
@@ -112,26 +113,39 @@ export default {
       draw(g, w, h) {
         const s = Math.min(w / 1600, h / 900);
         W = 1600; PX = 800; PY = 600;
-        const sky = g.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#ffcc80'); sky.addColorStop(1, '#ffe0b2');
-        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        sky(g, w, h, t, 'dusk', { sunX: 0.2, sunY: 0.32 });
+        mountains(g, w, h * 0.92, { mood: 'dusk', height: h * 0.38 });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate((w - 1600 * s) / 2 + ox, (h - 900 * s) / 2 + oy);
         g.scale(s, s);
         // snowy hills far below
-        g.fillStyle = '#fff';
-        g.beginPath(); g.moveTo(-200, 1000); for (let x = -200; x <= 1800; x += 50) g.lineTo(x, 820 + Math.sin(x / 120) * 20); g.lineTo(1800, 1000); g.closePath(); g.fill();
+        for (const [x, sz] of [[80, 150], [230, 110], [1380, 130], [1520, 170], [470, 80], [1160, 90]]) pine(g, x, 830 + Math.sin(x / 120) * 20, sz);
+        g.save(); g.translate(-200, 0); snowGround(g, 2000, 820, 200, t, { bump: 20, phase: -200 / 120 * 0 }); g.restore();
+        // pivot: a stone base under a wooden trestle
+        g.lineJoin = 'round';
+        const stone = g.createLinearGradient(PX - 90, 0, PX + 90, 0);
+        stone.addColorStop(0, '#a1887f'); stone.addColorStop(1, '#6d4c41');
+        g.fillStyle = stone; g.beginPath(); g.moveTo(PX, PY + 10); g.lineTo(PX + 90, 840); g.lineTo(PX - 90, 840); g.closePath(); g.fill();
         g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
-        // pivot
-        g.fillStyle = '#8d6e63'; g.beginPath(); g.moveTo(PX, PY + 10); g.lineTo(PX + 90, 840); g.lineTo(PX - 90, 840); g.closePath(); g.fill(); g.stroke();
-        // plank
+        g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 4;
+        for (const k of [0.45, 0.75]) { g.beginPath(); g.moveTo(PX - 90 * k, PY + 10 + (830 - PY) * k); g.lineTo(PX + 90 * k, PY + 10 + (830 - PY) * k); g.stroke(); }
+        g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(PX, PY + 16, 12, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+        // plank with wood grain and red handles
         g.save(); g.translate(PX, PY); g.rotate(th);
-        roundRect(g, -HALF - 20, 0, HALF * 2 + 40, 34, 12); g.fillStyle = '#c98a4b'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        const wood = g.createLinearGradient(0, 0, 0, 34);
+        wood.addColorStop(0, '#e0a868'); wood.addColorStop(1, '#a86a33');
+        roundRect(g, -HALF - 20, 0, HALF * 2 + 40, 34, 12); g.fillStyle = wood; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        g.strokeStyle = 'rgba(90,50,20,.35)'; g.lineWidth = 2;
+        for (let k = 0; k < 7; k++) { const x0 = -HALF + k * HALF * 0.3; g.beginPath(); g.moveTo(x0, 10 + (k % 3) * 6); g.lineTo(x0 + 140, 10 + (k % 3) * 6); g.stroke(); }
         g.fillStyle = '#e8283b'; g.fillRect(-HALF - 20, 4, 40, 26); g.fillRect(HALF - 20, 4, 40, 26);
+        g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(-HALF - 20, 4, 40, 26); g.strokeRect(HALF - 20, 4, 40, 26);
         for (const gi of gifts) {
           roundRect(g, gi.u - 26, -gi.y - 50, 52, 50, 8); g.fillStyle = gi.c; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+          g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(gi.u - 22, -gi.y - 46, 12, 42);
           g.fillStyle = '#ffd34d'; g.fillRect(gi.u - 5, -gi.y - 50, 10, 50);
+          // bow
+          g.beginPath(); g.ellipse(gi.u - 9, -gi.y - 54, 9, 6, -0.4, 0, Math.PI * 2); g.ellipse(gi.u + 9, -gi.y - 54, 9, 6, 0.4, 0, Math.PI * 2); g.fill(); g.lineWidth = 2.5; g.stroke();
         }
         g.restore();
         for (const pl of ps) {

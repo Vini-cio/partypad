@@ -1,6 +1,7 @@
 // Pingüinos cuesta arriba: two big buttons, left and right. Alternate them to waddle up the icy
 // slope; pressing the same foot twice makes you slip back down. First to the top wins.
 import { text, roundRect, INK, shade } from './gfx.js';
+import { sky, mountains, pine } from './art.js';
 import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
@@ -86,17 +87,23 @@ export default {
         }
       },
       draw(g, w, h) {
-        const sky = g.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#9fd8ff'); sky.addColorStop(1, '#e8f6ff');
-        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        sky(g, w, h, t, 'day', { sunX: 0.12, sunY: 0.16 });
+        mountains(g, w, h * 0.62, { height: h * 0.34 });
         const n = Math.max(1, ps.length);
         const laneH = Math.min(80, (h * 0.4) / n);
         const spread = ((n - 1) / 2) * laneH;
         const x0 = 90 + spread * 1.4, x1 = w - 150 - spread * 0.2, yb = h - 30 - spread, yt = 150 + spread;
         // mountain slope
-        g.fillStyle = '#fff';
+        const slope = g.createLinearGradient(0, yt, 0, h);
+        slope.addColorStop(0, '#ffffff'); slope.addColorStop(1, '#c9e1f5');
+        g.fillStyle = slope;
         g.beginPath(); g.moveTo(0, h); g.lineTo(0, yb - spread - 40); g.lineTo(x1 + 40 - spread * 1.4, yt - spread - 40); g.lineTo(w, yt - spread - 40); g.lineTo(w, h); g.closePath(); g.fill();
         g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+        // pines along the edge of the slope and a few snow bumps on it
+        const ex0 = 0, ey0 = yb - spread - 40, ex1 = x1 + 40 - spread * 1.4, ey1 = yt - spread - 40;
+        for (let k = 0; k < 6; k++) { const f = 0.08 + k * 0.17; pine(g, ex0 + (ex1 - ex0) * f - 10, ey0 + (ey1 - ey0) * f + 4, 46 + (k % 3) * 16); }
+        g.fillStyle = 'rgba(150,190,230,.35)';
+        for (let k = 0; k < 10; k++) { const f = (k * 0.137 + 0.05) % 1; g.beginPath(); g.ellipse(ex0 + (ex1 - ex0) * f + 120, ey0 + (ey1 - ey0) * f + 90 + (k % 3) * 70, 40, 8, Math.atan2(ey1 - ey0, ex1 - ex0), 0, Math.PI * 2); g.fill(); }
         // summit flag
         g.fillStyle = INK; g.fillRect(x1 + 70, yt - spread - 160, 6, 120);
         g.fillStyle = '#e8283b'; g.beginPath(); g.moveTo(x1 + 76, yt - spread - 160); g.lineTo(x1 + 136, yt - spread - 140); g.lineTo(x1 + 76, yt - spread - 120); g.closePath(); g.fill(); g.lineWidth = 3; g.stroke();

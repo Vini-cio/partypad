@@ -5,6 +5,7 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
 import { scoreStrip, elimRanking } from './kit.js';
+import { winterScene, drawSnowman } from './art.js';
 
 const AIR = 0.52;
 const MAX_TIME = 90;
@@ -74,33 +75,31 @@ export default {
       },
       draw(g, w, h) {
         W = w;
-        const sky = g.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#5fb4ff'); sky.addColorStop(1, '#cfeaff');
-        g.fillStyle = sky; g.fillRect(0, 0, w, h);
         const floor = h * 0.8;
-        g.fillStyle = '#f4fbff'; g.fillRect(0, floor, w, h - floor);
-        g.fillStyle = INK; g.fillRect(0, floor - 3, w, 6);
-        const lx = w * 0.12, rx = w * 0.88, handY = floor - 130;
+        winterScene(g, w, h, t, { mood: 'day', groundY: floor, pines: true });
+        const lx = w * 0.12, rx = w * 0.88, handY = floor - 120;
         const th = phase * Math.PI * 2;
         const dy = -Math.cos(th) * 125; // 0 → over the heads, π → at the feet
         const front = Math.sin(th) > 0;
+        const sc = Math.min(1, h / 820);
+        // the hands turn little circles with the rope
+        const hand = sd => ({ x: (sd > 0 ? lx : rx) + sd * 92 * sc + sd * Math.sin(th) * 6, y: handY - Math.cos(th) * 14 });
+        const hl = hand(1), hr = hand(-1);
+        // shadow of the rope on the snow, darker when it is low
+        const low = (1 + Math.cos(th + Math.PI)) / 2;
+        g.fillStyle = `rgba(40,70,120,${0.08 + low * 0.18})`;
+        g.beginPath(); g.ellipse(w / 2, floor + 4, (hr.x - hl.x) / 2, 8 + low * 6, 0, 0, Math.PI * 2); g.fill();
         const drawRope = () => {
-          g.strokeStyle = '#e8283b'; g.lineWidth = 8; g.lineCap = 'round';
-          g.beginPath(); g.moveTo(lx + 40, handY); g.quadraticCurveTo(w / 2, handY + dy * 2 + 4, rx - 40, handY); g.stroke();
-          g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+          const cy = (hl.y + hr.y) / 2 + dy * 2 + 4;
+          g.lineCap = 'round';
+          g.strokeStyle = INK; g.lineWidth = 13;
+          g.beginPath(); g.moveTo(hl.x, hl.y); g.quadraticCurveTo(w / 2, cy, hr.x, hr.y); g.stroke();
+          g.strokeStyle = '#e8283b'; g.lineWidth = 7; g.stroke();
+          g.strokeStyle = '#fff'; g.lineWidth = 3; g.setLineDash([10, 14]); g.lineDashOffset = -t * 60; g.stroke(); g.setLineDash([]);
         };
         if (!front) drawRope();
-        // snowmen
-        for (const [x, sd] of [[lx, 1], [rx, -1]]) {
-          g.fillStyle = '#fff'; g.lineWidth = 5; g.strokeStyle = INK;
-          g.beginPath(); g.arc(x, floor - 60, 60, 0, Math.PI * 2); g.fill(); g.stroke();
-          g.beginPath(); g.arc(x, floor - 160, 44, 0, Math.PI * 2); g.fill(); g.stroke();
-          g.fillStyle = INK; g.beginPath(); g.arc(x - 14, floor - 170, 5, 0, Math.PI * 2); g.arc(x + 14, floor - 170, 5, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#ff8c42'; g.beginPath(); g.moveTo(x, floor - 160); g.lineTo(x + sd * 30, floor - 154); g.lineTo(x, floor - 150); g.fill();
-          g.strokeStyle = '#7a4b2a'; g.lineWidth = 6;
-          g.beginPath(); g.moveTo(x + sd * 30, floor - 110); g.lineTo(x + sd * 40, handY); g.stroke();
-          g.fillStyle = '#e8283b'; g.fillRect(x - 40, floor - 214, 80, 14);
-        }
+        drawSnowman(g, lx, floor, sc * 0.9, { t, side: 1, hand: hl });
+        drawSnowman(g, rx, floor, sc * 0.9, { t: t + 1.7, side: -1, hand: hr });
         const list = ps;
         const slot = Math.min(110, (rx - lx - 200) / Math.max(1, list.length));
         list.forEach((s, i) => {

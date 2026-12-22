@@ -132,6 +132,11 @@ button.ghost {
 #stage { position: fixed; inset: 0; }
 #canvas { width: 100%; height: 100%; display: block; }
 #backBtn { position: absolute; left: 24px; top: 20px; }
+#resetBtn { position: absolute; left: 24px; top: 76px; }
+.final-btn { background: #ffd34d; }
+.game .gctl .gp { color: #1f9d55; }
+.game.played { opacity: .82; }
+.game.surprise { grid-column: 1 / -1; min-height: 52px; background: linear-gradient(90deg, #fff, #f3e8ff); }
 
 /* 17+ games: compact tiles grouped by category */
 .games { grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -421,6 +426,10 @@ html.xmas body {
   background: #e8283b; color: #fff; border: 3px solid var(--ink); display: grid; place-items: center; font-size: 16px;
 }
 #lobbyText { text-align: center; }
+#gamePick button.surprise { grid-column: 1 / -1; flex-direction: row; min-height: 0; justify-content: center; gap: 12px; background: linear-gradient(90deg, #fff, #f3e8ff); }
+#gamePick button.surprise.mine { background: var(--accent); }
+#gamePick button.surprise .gn { display: flex; flex-direction: column; align-items: flex-start; font-size: 18px; }
+#gamePick small.gp { color: #1f9d55; }
 
 .vote-info {
   margin-top: 10px; text-align: center; font-size: 17px; color: var(--soft); border-radius: 14px; padding: 6px 10px;
@@ -523,3 +532,77 @@ html.xmas body {
 .cat-tab:hover { transform: translateY(-2px); }
 .cat-tab.on { background: #ffd34d; transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
 .cat-tab .n { font-size: 12px; background: #0001; border-radius: 99px; padding: 1px 7px; margin-left: 2px; }
+
+/* ------------------------------------------------------------ phone held sideways (landscape) */
+/* Every screen is laid out for a phone in landscape: little height, lots of width. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pad .view {
+    gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+  .big { font-size: 30px; }
+  .big.mid { font-size: 22px; }
+  .sub { font-size: 15px; padding: 4px 12px; }
+  .me-buddy { width: 104px; height: 96px; }
+  .pad #join, .pad #lobby { overflow-y: auto; touch-action: pan-y; justify-content: safe center; }
+
+  /* the HUD becomes a small pill in the top-left corner so it does not eat the height */
+  .hud { left: max(10px, env(safe-area-inset-left)); transform: none; top: 8px; padding: 2px 12px 2px 2px; box-shadow: 0 3px 0 var(--ink); }
+  .hud-face { width: 26px; height: 26px; }
+  .hud-name { font-size: 14px; max-width: 22vw; }
+  .hud-game { font-size: 12px; max-width: 26vw; }
+  .pad.has-hud #pads, .pad.has-hud #tap { padding-top: 46px; }
+  .pad.has-hud .stick-hint { top: 40px; }
+
+  /* lobby: me and the hint in one row, the games in four columns */
+  .pad #lobby { flex-direction: row; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px 14px; }
+  .pad #lobby .me-buddy { width: 64px; height: 59px; }
+  .pad #lobby .me { font-size: 24px; }
+  #gamePick { flex-basis: 100%; width: 100%; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #gamePick button { min-height: 84px; padding: 8px 6px; font-size: 14px; border-radius: 14px; }
+  #gamePick button .gi, #gamePick .gi { width: 38px; height: 38px; font-size: 22px; border-radius: 11px; }
+  #gamePick .gcat { font-size: 16px; margin-top: 4px; }
+
+  /* big tap button: as tall as the screen allows */
+  #tap { gap: 8px; }
+  .tapbtn, .tapwrap .ring { width: min(60vw, 64vh); }
+  .tapbtn span { font-size: 38px; }
+  .tap-count { font-size: 18px; min-height: 22px; }
+
+  /* stick on the left, A button on the right (already a row): only tighter */
+  .stickzone { margin: 8px 0 8px max(8px, env(safe-area-inset-left)); }
+  .abtn-wrap { margin: 0 max(4vw, env(safe-area-inset-right)) 0 4vw; }
+  .abtn { width: 40vh; height: 40vh; font-size: 48px; }
+
+  /* coloured pads: all in one row, filling the screen */
+  #pads { gap: 6px; }
+  .pads { width: 100%; max-height: none; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); grid-auto-rows: 1fr; gap: 10px; padding-bottom: 8px; }
+  .pads button { min-height: 0; font-size: 19px; }
+  .pads button .pi { font-size: 30px; }
+  .pads.bare button { min-height: 0; }
+  .pads.row button { min-height: 0; font-size: 24px; }
+  .pads.row button .pi { font-size: 46px; }
+
+  /* secret card on the left, its note and buttons on the right */
+  .pad #card { display: grid; grid-template-columns: auto minmax(0, 340px); grid-auto-rows: auto; align-content: safe center; justify-content: center; align-items: center; column-gap: 22px; row-gap: 8px; }
+  #cardTitle { grid-column: 1 / -1; }
+  #cardBox { grid-column: 1; grid-row: 2 / span 3; width: min(300px, 42vw); }
+  #cardNote, #cardBtn, #cardBtns { grid-column: 2; }
+  .secret-word { font-size: 26px; }
+
+  /* votes and guesses: wider, shorter */
+  .vote-list { width: min(760px, 100%); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .vote-list.wide { grid-template-columns: repeat(2, 1fr); }
+  #guess { padding-top: max(12px, env(safe-area-inset-top)); }
+  .pad .guess-form { width: min(560px, 100%); }
+  .guess-log { width: min(560px, 100%); }
+
+  /* drawing: the board takes the left, colours and tools go to a column on the right */
+  .pad #draw { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+  .draw-top { grid-column: 1 / -1; padding: 4px 12px; }
+  .board-wrap { grid-column: 1; grid-row: 2 / span 2; height: 100%; }
+  .palette { grid-column: 2; grid-row: 2; width: 128px; gap: 8px; }
+  .palette button { width: 30px; height: 30px; }
+  .sizes { grid-column: 2; grid-row: 3; flex-wrap: wrap; justify-content: center; width: 128px; gap: 6px; padding-bottom: 0; }
+  .sizes button { min-width: 38px; height: 38px; font-size: 17px; }
+}
