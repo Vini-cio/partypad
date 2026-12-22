@@ -40,12 +40,19 @@ import colorfloor from './games/colorfloor.js';
 import thinice from './games/thinice.js';
 import bigball from './games/bigball.js';
 import seesaw from './games/seesaw.js';
+import soccer from './games/soccer.js';
+import hockey from './games/hockey.js';
+import basket from './games/basket.js';
+import volley from './games/volley.js';
+import catapult from './games/catapult.js';
+import targets from './games/targets.js';
 
 const GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
   gifts, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
   flap, drift, platform, waddle, lava, meteor, rope,
   pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
+  soccer, hockey, basket, volley, catapult, targets,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
 const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball']);

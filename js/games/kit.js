@@ -78,3 +78,17 @@ export function separate(list, r) {
     b.x += nx * push; b.y += ny * push;
   }
 }
+
+// Two teams, alternating so they stay even. Mutates s.team (0 or 1).
+export const TEAMS = [{ name: 'Rojos', color: '#e8283b', icon: '🔴' }, { name: 'Azules', color: '#3fa7ff', icon: '🔵' }];
+export function makeTeams(list) {
+  const order = [...list].sort(() => Math.random() - 0.5);
+  order.forEach((s, i) => { s.team = i % 2; });
+  return list;
+}
+// Team games: the winning team first, then each player's own contribution.
+export function teamRanking(list, teamScore, own, label) {
+  return [...list]
+    .sort((a, b) => teamScore[b.team] - teamScore[a.team] || own(b) - own(a))
+    .map(s => ({ id: s.p.id, score: teamScore[s.team] * 1000 + own(s), label: label(s) }));
+}

@@ -77,6 +77,12 @@ js/games/<juego>.js un fichero por minijuego
 | 🧊 Hielo fino | joystick + ⤴️ | El hielo se agrieta si te quedas quieto; salta los agujeros |
 | ⛄ Bola de nieve gigante | joystick + 💨 | Rueda por la nieve para crecer; al chocar, la bola grande le roba a la pequeña |
 | ⚖️ El balancín | joystick + ⤴️ | Un balancín que se inclina con el peso de todos; no te caigas por los extremos |
+| ⚽ Fútbol en la nieve | joystick + 🦶 | Dos equipos: conduce el balón corriendo hacia él y chuta hacia donde miras |
+| 🏒 Hockey a cuatro bandas | joystick + 💥 | Cada lado de la pista es la portería de alguien; cada gol encajado quita una vida |
+| 🏀 Canasta navideña | botón | Toca cuando la barra de fuerza esté en verde; en el centro es triple |
+| 🔥 Voleibol caliente | joystick + ⤴️ | Dos equipos y una pelota en llamas que se acelera; si cae en tu campo, punto para el rival |
+| 🏰 Catapulta de regalos | joystick + 🎁 | Apunta la parábola (dirección y fuerza) y lanza regalos a las dianas |
+| 🎯 Diana rápida | joystick + 🎯 | Mueve tu mirilla y acierta las bolas antes que nadie; la estrella vale 3 y el carbón resta |
 
 ## Probarlo en local
 
