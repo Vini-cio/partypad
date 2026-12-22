@@ -83,6 +83,14 @@ js/games/<juego>.js un fichero por minijuego
 | 🔥 Voleibol caliente | joystick + ⤴️ | Dos equipos y una pelota en llamas que se acelera; si cae en tu campo, punto para el rival |
 | 🏰 Catapulta de regalos | joystick + 🎁 | Apunta la parábola (dirección y fuerza) y lanza regalos a las dianas |
 | 🎯 Diana rápida | joystick + 🎯 | Mueve tu mirilla y acierta las bolas antes que nadie; la estrella vale 3 y el carbón resta |
+| 🧶 Jersey gemelo | botones de colores | Encuentra entre cuatro el jersey idéntico al modelo; desde la ronda 6 el modelo se esconde |
+| 🎅 El gorro trilero | botones numerados | El regalo se esconde bajo un gorro, los gorros se mezclan y adivinas dónde quedó |
+| 💡 Cuenta luces | botones numerados | Las luces del árbol se encienden un instante: ¿cuántas había? Luego, solo las de un color |
+| 🧊 Puente de hielo | ⬆️ / ⬇️ | Cruza saltando por placas de hielo; solo una por fila aguanta y los agujeros quedan a la vista |
+| 🥛 Bandeja de leche | joystick + ⚖️ | Lleva vasos a Papá Noel sin acelerar ni frenar de golpe; cada entrega suma un vaso más |
+| 🌀 Laberinto de bolas | joystick + ✋ | Haz rodar tu bola por el laberinto hasta el árbol sin caer en los agujeros; tres laberintos |
+| 🎣 Pesca en el hielo | botón | Toca cuando se hunda el flotador; los peces grandes pelean y hay que tocar rápido |
+| 👻 Fantasma pilla-pilla | joystick + 💨 | El fantasma persigue al resto y quien es tocado se convierte; cada segundo como persona puntúa |
 
 ## Probarlo en local
 
@@ -139,6 +147,8 @@ Cada juego lleva `cat: 'social'` o `'accion'`, que es la sección en la que apar
 navideños de verdad se listan en `XMAS_GAMES` (`js/host.js`) y salen en la sección «🎄 Navideños»: la primera en temporada
 y la última el resto del año. `js/games/kit.js` tiene ayudas para los juegos de acción (encajar el mundo, marcador,
 temporizador y clasificación de los juegos de eliminación).
+Los juegos de «mira la tele y pulsa el botón correcto» (jersey, gorros, luces) comparten el flujo de rondas de
+`js/games/quick.js`: el juego solo define cómo es cada ronda y cómo se dibuja.
 Los textos de los juegos de hablar (preguntas, frases, regalos, mímicas, palabras prohibidas) están en `js/games/content.js`.
 
 Para que se vea como el resto, dibuja a los jugadores con `drawBuddy()` (de `buddy.js`), usa `FX` para los efectos

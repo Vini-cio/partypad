@@ -46,6 +46,14 @@ import basket from './games/basket.js';
 import volley from './games/volley.js';
 import catapult from './games/catapult.js';
 import targets from './games/targets.js';
+import jersey from './games/jersey.js';
+import cups from './games/cups.js';
+import lights from './games/lights.js';
+import bridge from './games/bridge.js';
+import tray from './games/tray.js';
+import maze from './games/maze.js';
+import fishing from './games/fishing.js';
+import ghost from './games/ghost.js';
 
 const GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
@@ -53,9 +61,10 @@ const GAMES = [
   flap, drift, platform, waddle, lava, meteor, rope,
   pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
   soccer, hockey, basket, volley, catapult, targets,
+  jersey, cups, lights, bridge, tray, maze, fishing, ghost,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
-const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball']);
+const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
 for (const g of GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
 const XMAS_CAT = ['navidad', '🎄 Navideños'];
 const CATS = [...(XMAS ? [XMAS_CAT] : []), ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
