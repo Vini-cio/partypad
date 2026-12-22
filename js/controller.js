@@ -19,7 +19,7 @@ const pid = localStorage.getItem('pp-pid') || (() => {
 let peer = null;
 let conn = null;
 let attempt = 0;
-let joined = false, autoTries = 0; // once in a room, a dropped connection retries by itself
+let joined = false, kicked = false, autoTries = 0; // once in a room, a dropped connection retries by itself
 const AUTO_TRIES = 8;
 let joinCode = '';
 let joinName = '';
@@ -228,10 +228,12 @@ $('#photoDel').addEventListener('click', () => {
 let retryTimer = null;
 function connect() {
   clearTimeout(retryTimer);
+  kicked = false;
   const my = ++attempt;
   const fail = text => {
     if (my !== attempt) return; // an old attempt failing late must not hide the current one
     attempt++;
+    if (kicked) return; // the TV took us out: keep saying so
     try { peer?.destroy(); } catch {}
     // already playing in this room: try again by itself a few times (screen locked, wifi blip…)
     if (joined && autoTries < AUTO_TRIES && !/No hay ninguna sala/.test(text)) {
@@ -287,6 +289,14 @@ function onData(msg) {
       buzz(msg.ms || 30);
       if ((msg.ms || 30) >= 200) sfx.hit(); else sfx.bump();
       break;
+    case 'kicked':
+      // taken out of the room from the TV: no coming back by itself
+      kicked = true;
+      joined = false;
+      sessionStorage.removeItem('pp-room');
+      try { peer?.destroy(); } catch {}
+      showMsg('🚪 Te han sacado de la sala', 'Puedes volver a entrar si quieres', true);
+      break;
     case 'toast':
       toast(msg.text, msg.kind);
       if (msg.kind === 'no') sfx.fail();
@@ -325,8 +335,12 @@ let taps = 0;
 function render(m) {
   stickReset();
   hud(['tap', 'stick', 'pads'].includes(m.screen), m.game || '');
+  // leaving the typing screen with the keyboard still open (say, it is now your turn to act): close it and put
+  // the page back in place, or iOS can leave it shifted and the new screen looks blank
+  if (m.screen !== 'guess' && document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();
   rotWanted = !UPRIGHT_SCREENS.includes(m.screen);
   applyRot();
+  if (currentScreen !== m.screen && m.screen !== 'guess') window.scrollTo(0, 0);
   const same = currentScreen === m.screen;
   screenSound(m, currentScreen);
   currentScreen = m.screen;
@@ -782,6 +796,8 @@ function addGuessLog(text, kind) {
   $('#guessLog').prepend(li);
   while ($('#guessLog').children.length > 5) $('#guessLog').lastChild.remove();
 }
+// iOS can leave the page shifted up after the keyboard closes: put it back
+$('#guessIn').addEventListener('blur', () => setTimeout(() => window.scrollTo(0, 0), 50));
 $('#guessForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#guessIn').value.trim();

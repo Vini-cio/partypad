@@ -1,5 +1,6 @@
 // Escalada al pico: a split-screen race up an icy mountain. Each player gets their own lane and camera; the
-// ledges are the same in every lane, so it is fair. Some ledges crack under your feet, others slide.
+// ledges are the same in every lane, so it is fair. Some slide, and from halfway up every ledge cracks each
+// time you land on it: a little, a lot, and the third time it breaks (it grows back after a few seconds).
 // First to the summit wins; once someone is up, the rest get a few seconds more.
 import { text, roundRect, INK, star, rng } from './gfx.js';
 import { drawBuddy } from './buddy.js';
@@ -11,10 +12,10 @@ import { sky, mountains } from './art.js';
 import { splitRects, inPanel, panelFrame } from './split.js';
 
 const LW = 440; // lane width (world units)
-const TOP = 5400; // the summit is this high
+const TOP = 8000; // the summit is this high
 const R = 22, GRAV = 2000, JUMP = -1030, RUN = 410;
-const DURATION = 80, AFTER_FIRST = 12;
-const CRUMBLE_T = 0.55, BACK_T = 3;
+const DURATION = 110, AFTER_FIRST = 12;
+const BREAK_T = 0.35, BACK_T = 4, HITS = 3; // the third landing breaks it
 
 function makeLedges(seed) {
   const rand = rng(seed);
@@ -25,8 +26,8 @@ function makeLedges(seed) {
     y -= 135 + rand() * 40 + k * 15;
     const w = 175 - k * 70 + rand() * 30;
     const x = rand() * (LW - w);
-    const kind = rand() < k * 0.38 ? 'crumble' : rand() < 0.08 + k * 0.25 ? 'slide' : 'ice';
-    list.push({ x, y, w, kind, amp: kind === 'slide' ? 50 + rand() * 60 : 0, sp: 0.9 + rand() * 0.9, ph: rand() * 6.3 });
+    const kind = rand() < 0.08 + k * 0.25 ? 'slide' : 'ice';
+    list.push({ x, y, w, kind, cracks: k > 0.5, amp: kind === 'slide' ? 50 + rand() * 60 : 0, sp: 0.9 + rand() * 0.9, ph: rand() * 6.3 });
   }
   list.push({ x: 40, y: -TOP, w: LW - 80, summit: true });
   return list;
@@ -40,7 +41,7 @@ export default {
   emoji: '🏔️',
   color: '#4f8fd6',
   cat: 'fiesta',
-  desc: 'Pantalla dividida: cada uno trepa por su lado de la montaña saltando de saliente en saliente. Algunos se agrietan y otros se deslizan. ¡El primero en la cumbre gana!',
+  desc: 'Pantalla dividida: cada uno trepa por su lado de la montaña saltando de saliente en saliente. Desde la mitad, los salientes se agrietan cada vez que los pisas y a la tercera se rompen. ¡El primero en la cumbre gana!',
   controls: 'stick',
   aLabel: '⤴️',
   hint: 'Muévete y salta de saliente en saliente',
@@ -51,7 +52,7 @@ export default {
     const n = api.players.length;
     const ps = api.players.map(p => ({
       p, x: LW / 2, y: 0, vx: 0, vy: 0, ix: 0, ground: true, jumpBuf: 0, coyote: 0, walk: 0, seed: p.seed,
-      best: 0, cam: -600, viewH: 900, safe: 0, done: false, doneAt: 0, place: 0, broken: new Map(), on: -1,
+      best: 0, cam: -600, viewH: 900, safe: 0, done: false, doneAt: 0, place: 0, hits: new Map(), broken: new Map(), on: -1,
     }));
     const fx = new FX();
     const tick = { last: 99 };
@@ -68,7 +69,7 @@ export default {
       const b = s.broken.get(i);
       if (!b) return true;
       if (t < b.gone) return true; // still cracking
-      if (t > b.back) { s.broken.delete(i); return true; }
+      if (t > b.back) { s.broken.delete(i); s.hits.delete(i); return true; }
       return false;
     }
 
@@ -114,8 +115,14 @@ export default {
           if (on >= 0) {
             const l = ledges[on];
             if (l.kind === 'slide') s.x = clamp(s.x + (ledgeX(l, t) - ledgeX(l, t - dt)), R, LW - R);
-            if (l.kind === 'crumble' && !s.broken.has(on)) { s.broken.set(on, { gone: t + CRUMBLE_T, back: t + CRUMBLE_T + BACK_T }); sfx.fake(); }
-            if (l.kind !== 'crumble' && on !== s.on) s.safe = on;
+            // a new landing on a cracking ledge: one more crack, and the third one breaks it
+            if (l.cracks && on !== s.on && !s.broken.has(on)) {
+              const n = (s.hits.get(on) || 0) + 1;
+              s.hits.set(on, n);
+              if (n >= HITS) { s.broken.set(on, { gone: t + BREAK_T, back: t + BREAK_T + BACK_T }); sfx.crash(); api.sendTo(s.p.id, { t: 'vibrate', ms: 120 }); }
+              else sfx.fake();
+            }
+            if (on !== s.on && (s.hits.get(on) || 0) < HITS - 1) s.safe = on;
             if (l.summit && !s.done) {
               s.done = true; s.doneAt = t; s.place = ++places;
               sfx.correct();
@@ -132,7 +139,9 @@ export default {
           s.best = Math.max(s.best, -s.y);
           // fell out of the bottom of the view: back on the last safe ledge
           if (s.y > s.cam + s.viewH + 120) {
-            const l = ledges[s.safe];
+            let si = s.safe;
+            while (si > 0 && !solid(s, si)) si--; // the safe ledge broke meanwhile: the next one down
+            const l = ledges[si];
             s.x = clamp((l.floor ? LW / 2 : ledgeX(l, t) + l.w / 2), R, LW - R); s.y = l.y; s.vx = s.vy = 0;
             sfx.whoosh();
             api.sendTo(s.p.id, { t: 'vibrate', ms: 200 });
@@ -182,15 +191,27 @@ export default {
               }
               const b = me.broken.get(li);
               const gone = b && t >= b.gone && t <= b.back;
-              if (gone) { g.globalAlpha = 0.15; }
-              const shake = b && t < b.gone ? Math.sin(t * 60) * 3 : 0;
+              if (gone) { g.globalAlpha = 0.12; }
+              const shake = b && t < b.gone ? Math.sin(t * 60) * 4 : 0;
+              const hits = me.hits.get(li) || 0;
               const hgt = l.floor ? 300 : 24;
               roundRect(g, lx + shake, l.y, l.w, hgt, 10);
-              g.fillStyle = l.floor ? '#e9f1fb' : l.kind === 'crumble' ? '#b7cde6' : l.kind === 'slide' ? '#a7d4ff' : '#dcebfb';
+              g.fillStyle = l.floor ? '#e9f1fb' : hits >= 2 ? '#9fb6d3' : hits === 1 ? '#bccfe6' : l.kind === 'slide' ? '#a7d4ff' : l.cracks ? '#cfe0f4' : '#dcebfb';
               g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
               if (!l.floor) {
                 g.fillStyle = '#fff'; roundRect(g, lx + shake + 4, l.y - 5, l.w - 8, 10, 5); g.fill();
-                if (l.kind === 'crumble') { g.strokeStyle = 'rgba(30,40,70,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(lx + l.w * 0.3, l.y + 4); g.lineTo(lx + l.w * 0.38, l.y + 14); g.lineTo(lx + l.w * 0.33, l.y + 22); g.moveTo(lx + l.w * 0.7, l.y + 3); g.lineTo(lx + l.w * 0.62, l.y + 15); g.stroke(); }
+                if (hits >= 1) { // cracks: a few after the first landing, many after the second
+                  const x0 = lx + shake;
+                  g.strokeStyle = 'rgba(20,30,60,.7)'; g.lineWidth = 3; g.beginPath();
+                  g.moveTo(x0 + l.w * 0.3, l.y + 3); g.lineTo(x0 + l.w * 0.38, l.y + 13); g.lineTo(x0 + l.w * 0.33, l.y + 23);
+                  if (hits >= 2) {
+                    g.moveTo(x0 + l.w * 0.68, l.y + 2); g.lineTo(x0 + l.w * 0.6, l.y + 12); g.lineTo(x0 + l.w * 0.66, l.y + 23);
+                    g.moveTo(x0 + l.w * 0.5, l.y + 4); g.lineTo(x0 + l.w * 0.46, l.y + 16); g.lineTo(x0 + l.w * 0.54, l.y + 23);
+                    g.moveTo(x0 + l.w * 0.12, l.y + 6); g.lineTo(x0 + l.w * 0.2, l.y + 18);
+                    g.moveTo(x0 + l.w * 0.86, l.y + 5); g.lineTo(x0 + l.w * 0.8, l.y + 19);
+                  }
+                  g.stroke();
+                }
                 if (l.kind === 'slide') { text(g, '↔', lx + l.w / 2, l.y + 13, 18, { fill: '#2b5f9e', stroke: null }); }
               }
               g.globalAlpha = 1;

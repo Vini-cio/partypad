@@ -62,7 +62,7 @@ js/games/<juego>.js un fichero por minijuego
 | 🦌 Simón de los renos | 4 botones de colores | Repite la secuencia que hacen los renos en la tele; un fallo y fuera |
 | 🍇 Las 12 uvas | botón | Toca justo en cada campanada (los cuartos no cuentan); más puntos cuanto más preciso |
 | 🦌 Vuelo de renos | botón | Aletea entre las chimeneas; cada una que pasas es un punto |
-| 🏎️ Derrape | joystick + 🔥 | Coches en un circuito ovalado que aceleran solos: gira y usa el turbo; 4 vueltas |
+| 🏎️ Derrape | joystick + 🔥 | Coches en un circuito ovalado que aceleran solos: apunta el joystick hacia donde quieras ir (suelto, sigue la pista) y usa el turbo; 4 vueltas |
 | 🏃 Carrera de plataformas | joystick + ⤴️ | Corre y salta los huecos hasta la meta; si caes, vuelves a la última plataforma |
 | 🐧 Pingüinos cuesta arriba | izquierda / derecha | Alterna los pies para subir la cuesta; repetir pie te hace resbalar |
 | 🌋 ¡Que sube la lava! | joystick + ⤴️ | Sube de plataforma en plataforma antes de que te alcance la lava; el último en pie gana |
@@ -76,7 +76,7 @@ js/games/<juego>.js un fichero por minijuego
 | 🟥 Baldosas de colores | joystick + 💨 | Ponte en el color que dice la tele antes de que caigan las demás baldosas |
 | 🧊 Hielo fino | joystick + ⤴️ | El hielo se agrieta si te quedas quieto; salta los agujeros |
 | ⛄ Bola de nieve gigante | joystick + 💨 | Rueda por la nieve para crecer; al chocar, la bola grande le roba a la pequeña |
-| ⚖️ El balancín | joystick + ⤴️ | Un balancín que se inclina con el peso de todos; no te caigas por los extremos |
+| ⚖️ El balancín | joystick + ⤴️ | Un balancín que se inclina con el peso de todos; los regalos que caen resbalan y empujan: sáltalos o te tiran |
 | ⚽ Fútbol en la nieve | joystick + 🦶 | Dos equipos: conduce el balón corriendo hacia él y chuta hacia donde miras |
 | 🏒 Hockey a cuatro bandas | joystick + 💥 | Cada lado de la pista es la portería de alguien; cada gol encajado quita una vida |
 | 🏀 Canasta navideña | botón | Toca cuando la barra de fuerza esté en verde; en el centro es triple |
@@ -104,7 +104,7 @@ Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión
 | 🪢 Tira y afloja | botón | Dos equipos tocan sin parar para arrastrar la cuerda; si juegas solo, contra los duendes |
 | 🚪 Puertas de la suerte | botones numerados | Elige una puerta del calendario de Adviento; detrás de una hay carbón y quien la abre queda fuera |
 | 🧝 Aplasta duendes | cuadrícula 3×3 | Toca la chimenea por la que asoma el duende (+1); el dorado vale 3 y Papá Noel resta 2 |
-| 🏔️ Escalada al pico | joystick + ⤴️ | Pantalla dividida: cada uno trepa por su carril (los mismos salientes para todos); algunos se agrietan y otros se deslizan. El primero en la cumbre gana |
+| 🏔️ Escalada al pico | joystick + ⤴️ | Pantalla dividida: cada uno trepa por su carril (los mismos salientes para todos); desde la mitad, cada saliente se agrieta al pisarlo y a la tercera se rompe. El primero en la cumbre gana |
 | 🔦 Laberinto a oscuras | joystick + 💨 | Pantalla dividida: el mismo laberinto para todos, pero cada uno solo ve lo que alumbra su linterna. Busca los regalos (las estrellas valen 3) |
 
 Los juegos de pantalla dividida reparten la tele según cuántos jueguen: 1 entera, 2 mitades, 3-4 cuartos, 5-6 en
@@ -114,7 +114,8 @@ Los juegos de pantalla dividida reparten la tele según cuántos jueguen: 1 ente
 
 - **Votación**: cada móvil vota el siguiente juego. Cuando todos han votado (o se acaba el tiempo), la tele hace el
   sorteo: una ruleta recorre los juegos votados y se para en el ganador (si hay empate, gira solo entre los empatados).
-  Si solo hay un jugador no hay votación ni sorteo: el juego que elige empieza al momento.
+  Si solo hay un jugador no hay votación ni sorteo: el juego que elige empieza al momento. Si todos votan el mismo, tampoco hay sorteo.
+- **Sacar a un jugador**: en la tele, toca su ficha en la sala y confirma. Su móvil lo avisa y no se reconecta solo (puede volver a entrar a mano).
   Los juegos de enfrentarse (bolas de nieve, almohadas, sumo, fútbol, voleibol, hockey, petardos, bola gigante)
   piden al menos 2 jugadores. La opción **🎲 Sorpresa** elige un juego
   al azar, primero entre los que aún no se han jugado. Los juegos ya jugados salen marcados con ✓ en la tele y en el móvil.

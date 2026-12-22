@@ -731,3 +731,10 @@ html.xmas body {
   .look-opts { grid-template-columns: repeat(6, 1fr); }
   .look-opts button { font-size: 11px; }
 }
+
+/* TV: tapping a player takes them out of the room */
+#players .slot[data-pid] { cursor: pointer; position: relative; }
+#players .slot[data-pid]:hover::after {
+  content: '✖'; position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 50%; background: #ff5a5f; color: #fff; font-size: 13px; border: 2px solid var(--ink);
+}

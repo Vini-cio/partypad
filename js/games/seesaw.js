@@ -20,10 +20,10 @@ export default {
   emoji: '⚖️',
   color: '#a1887f',
   cat: 'accion',
-  desc: 'Todos sobre un balancín gigante que se inclina con el peso. Muévete para equilibrarlo (o para tirar a los demás) y salta con ⤴️. ¡No te caigas!',
+  desc: 'Todos sobre un balancín gigante que se inclina con el peso. Caen regalos que resbalan y te empujan: salta con ⤴️ para que pasen por debajo. ¡No te caigas!',
   controls: 'stick',
   aLabel: '⤴️',
-  hint: 'Izquierda/derecha para moverte · ⤴️ salta',
+  hint: 'Muévete y salta ⤴️ los regalos que resbalan',
 
   create(api) {
     const DURATION = scaled(DURATION_BASE, 10);
@@ -43,11 +43,12 @@ export default {
     }
 
     return {
+      peek: () => ({ ps, gifts, th: () => th }), // for the test bots
       input(pid, msg) {
         const s = ps.find(s => s.p.id === pid);
         if (!s || s.out) return;
         if (msg.k === 'stick') s.ix = clamp(+msg.x || 0, -1, 1);
-        else if (msg.k === 'a' && s.jump <= 0) { s.jump = JUMP; sfx.step(); }
+        else if (msg.k === 'a' && s.jump <= 0 && !(s.jcd > 0)) { s.jump = JUMP; s.jcd = JUMP + 0.45; sfx.step(); }
       },
       leave(pid) {
         const i = ps.findIndex(s => s.p.id === pid);
@@ -73,7 +74,7 @@ export default {
         }
         for (const s of ps) {
           if (s.out) { s.fvy += 1800 * dt; s.fy += s.fvy * dt; s.fall += dt; continue; }
-          s.jump -= dt;
+          s.jump -= dt; s.jcd = (s.jcd || 0) - dt;
           // walking, plus sliding downhill when on the plank
           const slide = s.jump > 0 ? 0 : Math.sin(th) * SLIDE;
           s.v += ((s.ix * RUN) - s.v) * Math.min(1, dt * 6) + slide * dt;
@@ -99,12 +100,33 @@ export default {
           if (!gi.landed) {
             gi.vy += 1500 * dt; gi.y -= gi.vy * dt;
             if (gi.y <= 0) {
-              gi.y = 0; gi.landed = true; sfx.stack(); fx.shake(4, 0.1);
-              for (const s of alive()) if (Math.abs(s.u - gi.u) < 60 && s.jump <= 0) { s.v += Math.sign(s.u - gi.u || 1) * 500; api.sendTo(s.p.id, { t: 'vibrate', ms: 100 }); }
+              gi.y = 0; gi.landed = true; sfx.stack(); fx.shake(6, 0.15);
+              gi.v = (Math.random() < 0.5 ? -1 : 1) * (140 + Math.random() * 160) * (1 + t / 45); // it lands sliding, faster as time goes by
+              gi.hit = new Set();
+              // landing next to someone throws them back
+              for (const s of alive()) if (Math.abs(s.u - gi.u) < 95 && s.jump <= 0) {
+                s.v += Math.sign(s.u - gi.u || 1) * 750;
+                api.sendTo(s.p.id, { t: 'vibrate', ms: 150 });
+              }
             }
           } else {
             gi.v += Math.sin(th) * SLIDE * 0.7 * dt;
             gi.u += gi.v * dt;
+            // a sliding present shoves whoever is in its way (jump ⤴️ to let it pass under you)
+            for (const s of alive()) {
+              if (s.jump > 0) continue;
+              const d = s.u - gi.u;
+              if (Math.abs(d) >= R + 34) continue;
+              const dir = Math.abs(gi.v) > 40 ? Math.sign(gi.v) : Math.sign(d) || 1;
+              s.u = gi.u + dir * (R + 34);
+              s.v = gi.v * 1.15 + dir * 180;
+              if (!gi.hit.has(s)) {
+                gi.hit.add(s);
+                sfx.hit(); fx.shake(5, 0.12);
+                fx.pop(plankX(s.u), plankY(s.u) - 90, '¡Pum!', { fill: '#fff', size: 26 });
+                api.sendTo(s.p.id, { t: 'vibrate', ms: 120 });
+              }
+            }
             if (Math.abs(gi.u) > HALF + 40) gifts.splice(i, 1);
           }
         }

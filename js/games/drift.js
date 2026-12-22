@@ -12,7 +12,8 @@ const W = 1600, H = 900;
 const CX = 800, CY = 450, L = 360, RAD = 270, HALF = 120; // straights half-length, curve radius, half track width
 const P = 4 * L + 2 * Math.PI * RAD;
 const LAPS = 4;
-const MAX = 560, TURBO = 860, TURN = 3.4;
+const MAX = 560, TURBO = 860, TURN = 2.8; // turn rate, radians per second
+const ASSIST = 1.6; // how fast the car turns by itself when the stick is let go
 const DURATION_BASE = 90;
 
 // Distance from the centre line and position along it (clockwise from the start of the top straight).
@@ -33,16 +34,16 @@ export default {
   emoji: '🏎️',
   color: '#ff5a5f',
   cat: 'accion',
-  desc: 'Coches en un circuito ovalado: aceleran solos, tú giras con el joystick y usas 🔥 turbo. ¡Cuatro vueltas!',
+  desc: 'Coches en un circuito ovalado que aceleran solos: apunta el joystick hacia donde quieras ir (si lo sueltas, el coche sigue la pista) y usa 🔥 turbo. ¡Cuatro vueltas!',
   controls: 'stick',
   aLabel: '🔥',
-  hint: 'Izquierda/derecha para girar · 🔥 turbo',
+  hint: 'Apunta hacia donde quieras ir · 🔥 turbo',
 
   create(api) {
     const DURATION = scaled(DURATION_BASE, 10);
     const cars = api.players.map((p, i) => {
       const row = Math.floor(i / 2), lane = i % 2;
-      return { p, x: CX - 40 - row * 90, y: CY - RAD + (lane ? 50 : -50), a: 0, v: 0, ix: 0, turbo: 0, cd: 0, prog: -(row * 90 + 40), lastS: 0, done: null, seed: p.seed, bump: 0 };
+      return { p, x: CX - 40 - row * 90, y: CY - RAD + (lane ? 50 : -50), a: 0, v: 0, ix: 0, iy: 0, turbo: 0, cd: 0, prog: -(row * 90 + 40), lastS: 0, done: null, seed: p.seed, bump: 0 };
     });
     for (const c of cars) c.lastS = track(c.x, c.y).s;
     const fx = new FX();
@@ -58,10 +59,11 @@ export default {
     }
 
     return {
+      peek: () => ({ cars }), // for the test bots
       input(pid, msg) {
         const c = cars.find(c => c.p.id === pid);
         if (!c) return;
-        if (msg.k === 'stick') c.ix = clamp(+msg.x || 0, -1, 1);
+        if (msg.k === 'stick') { c.ix = clamp(+msg.x || 0, -1, 1); c.iy = clamp(+msg.y || 0, -1, 1); }
         else if (msg.k === 'a' && c.cd <= 0) { c.turbo = 1.1; c.cd = 4; sfx.dash(); }
       },
       leave(pid) {
@@ -80,11 +82,22 @@ export default {
           else {
             const top = c.turbo > 0 ? TURBO : MAX;
             c.v += (top - c.v) * Math.min(1, dt * (c.turbo > 0 ? 3 : 1.2));
-            c.a += c.ix * TURN * dt * Math.min(1, c.v / 300);
+            // The car turns towards where the stick points (not left/right of the car, which is confusing when
+            // it drives down or to the left). Let go and it follows the track by itself.
+            const tr0 = track(c.x, c.y);
+            let want;
+            if (Math.hypot(c.ix, c.iy) > 0.35) want = Math.atan2(c.iy, c.ix);
+            else want = Math.atan2(tr0.nx, -tr0.ny) + clamp(tr0.off / 300, -0.5, 0.5); // along the track, back to the middle
+            let diff = want - c.a;
+            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+            const assist = Math.hypot(c.ix, c.iy) <= 0.35;
+            // the assist turns more gently than you can: in the curves it drifts wide, so steering pays
+            c.steer = clamp(diff * 5, assist ? -ASSIST : -TURN, assist ? ASSIST : TURN);
+            c.a += c.steer * dt * Math.min(1, c.v / 300);
           }
           const vx = Math.cos(c.a) * c.v, vy = Math.sin(c.a) * c.v;
           c.x += vx * dt; c.y += vy * dt;
-          if (Math.abs(c.ix) > 0.7 && c.v > 400 && Math.random() < 0.5) skids.push({ x: c.x, y: c.y, life: 1.2 });
+          if (Math.abs(c.steer || 0) > 2 && c.v > 400 && Math.random() < 0.5) skids.push({ x: c.x, y: c.y, life: 1.2 });
           const tr = track(c.x, c.y);
           if (Math.abs(tr.off) > HALF - 18) {
             const sgn = Math.sign(tr.off);

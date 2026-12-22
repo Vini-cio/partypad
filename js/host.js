@@ -274,6 +274,19 @@ function leave(pid) {
   if (mode !== 'game') pushScreens();
 }
 
+// The TV takes someone out of the room (they can come back by joining again).
+function kick(pid) {
+  const p = players.get(pid);
+  if (!p) return;
+  if (p.conn) {
+    send(p.conn, { t: 'kicked' });
+    const c = p.conn;
+    setTimeout(() => { try { c.close(); } catch {} }, 400);
+  }
+  p.conn = null;
+  remove(pid);
+}
+
 // Away too long for the running game: it goes on without them (they play the next one when back).
 function dropFromGame(pid) {
   if (mode !== 'game' || !current?.ids?.has(pid)) return;
@@ -391,7 +404,8 @@ function decide() {
   const winner = tied[Math.floor(Math.random() * tied.length)];
   // With more than one player the TV shows the draw: a reel that spins through the voted games (only the
   // tied ones on a tie; a few others just for show when everybody voted the same) and stops on the winner.
-  const show = online().length > 1;
+  // …unless everybody voted the same game: then there is nothing to draw (all on «Sorpresa» still spins)
+  const show = online().length > 1 && (tally.length > 1 || nSurprise > 0);
   let reel = tied.length > 1 ? tied : tally.map(([g]) => g);
   if (show && tied.length === 1 && reel.length < 4) {
     const extra = GAMES.filter(g => canPlay(g) && !reel.includes(g)).sort(() => Math.random() - 0.5);
@@ -701,7 +715,7 @@ function renderLobby() {
   const now = Date.now();
   $('#count').textContent = `${players.size}/${MAX_PLAYERS}`;
   let html = sorted.map(p => `
-    <li class="slot ${p.conn ? '' : 'offline'} ${now - p.joinedAt < 800 ? 'new' : ''}" style="--c:${p.color}">
+    <li class="slot ${p.conn ? '' : 'offline'} ${now - p.joinedAt < 800 ? 'new' : ''}" style="--c:${p.color}" data-pid="${esc(p.pid)}" title="Toca para sacar a ${esc(p.name)} de la sala">
       <canvas class="buddy" width="160" height="150" data-pid="${esc(p.pid)}"></canvas>
       <span class="name">${p.conn ? '' : '💤 '}${esc(p.name)}</span>
       <span class="score">${p === lead ? '👑 ' : ''}${p.score} pts</span>
@@ -951,6 +965,11 @@ $('#backBtn').addEventListener('click', () => {
   toLobby();
 });
 $('#finalBtn').addEventListener('click', showFinal);
+$('#players').addEventListener('click', e => {
+  const li = e.target.closest('.slot[data-pid]');
+  const p = li && players.get(li.dataset.pid);
+  if (p && confirm(`¿Sacar a ${p.name} de la sala?${p.score ? ` Perderá sus ${p.score} puntos.` : ''}`)) kick(p.pid);
+});
 function musicLabel() { $('#mus').textContent = music.on() ? '🎵 Música' : '🎵 Sin música'; $('#mus').classList.toggle('off', !music.on()); }
 $('#mus').addEventListener('click', e => {
   e.stopPropagation();
