@@ -37,3 +37,44 @@ export function elimRanking(list, label, extra = () => 0) {
     .sort((a, b) => (a.out - b.out) || (b.outAt - a.outAt) || (extra(b) - extra(a)))
     .map(it => ({ id: it.p.id, score: (it.out ? it.outAt : 100000) + extra(it) / 1000, label: label(it) }));
 }
+
+// ---- top-down movement shared by the arena games
+import { clamp as clampN } from '../net.js';
+
+// Reads a stick message into s.ix/s.iy and keeps the last facing direction in s.dx/s.dy.
+export function readStick(s, msg) {
+  s.ix = clampN(+msg.x || 0, -1, 1);
+  s.iy = clampN(+msg.y || 0, -1, 1);
+  const l = Math.hypot(s.ix, s.iy);
+  if (l > 0.2) { s.dx = s.ix / l; s.dy = s.iy / l; }
+}
+
+// Eases the velocity towards the stick (or the dash) and moves. Returns the speed.
+export function steer(s, dt, speed, o = {}) {
+  let tx = 0, ty = 0;
+  if (!(s.stun > 0)) {
+    if (s.dash > 0 && o.dash) { tx = s.dx * o.dash; ty = s.dy * o.dash; }
+    else { const l = Math.hypot(s.ix, s.iy), m = l > 1 ? 1 / l : 1; tx = s.ix * m * speed; ty = s.iy * m * speed; }
+  }
+  const k = Math.min(1, dt * (s.dash > 0 ? 30 : o.grip ?? 10));
+  s.vx += (tx - s.vx) * k;
+  s.vy += (ty - s.vy) * k;
+  s.x += s.vx * dt;
+  s.y += s.vy * dt;
+  const sp = Math.hypot(s.vx, s.vy);
+  s.walk = (s.walk || 0) + sp * dt * 0.045;
+  return sp;
+}
+
+// Pushes overlapping circles apart. r(s) gives each radius.
+export function separate(list, r) {
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+    const min = r(a) + r(b);
+    if (d >= min) continue;
+    const push = (min - d) / 2, nx = dx / d, ny = dy / d;
+    a.x -= nx * push; a.y -= ny * push;
+    b.x += nx * push; b.y += ny * push;
+  }
+}

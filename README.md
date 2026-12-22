@@ -68,6 +68,15 @@ js/games/<juego>.js un fichero por minijuego
 | 🌋 ¡Que sube la lava! | joystick + ⤴️ | Sube de plataforma en plataforma antes de que te alcance la lava; el último en pie gana |
 | ☄️ Lluvia de meteoritos | joystick + 💨 | Sal del círculo rojo antes de que caiga el meteorito; el último en pie gana |
 | 🪢 La comba | botón | Salta justo cuando la cuerda llega a tus pies; cada vez más rápido |
+| 🛏️ Pelea de almohadas | joystick + 🛏️ | Golpea con la almohada a quien tengas delante; cada golpe es un punto |
+| 🥋 Sumo en el hielo | joystick + 💥 | Embiste para echar a los demás de un témpano resbaladizo que se encoge |
+| 🧨 Petardos | joystick + 🧨 | Laberinto con cajas: los petardos explotan en cruz y algunas cajas esconden mejoras |
+| 🎨 Guerra de pintura | joystick + 💦 | Pinta el suelo al moverte y lanza bombas de pintura; gana quien más pinte |
+| 🗺️ Territorio | joystick + ⚡ | Sal de tu zona, rodea terreno y vuelve para quedártelo; si pisan tu estela, la pierdes |
+| 🟥 Baldosas de colores | joystick + 💨 | Ponte en el color que dice la tele antes de que caigan las demás baldosas |
+| 🧊 Hielo fino | joystick + ⤴️ | El hielo se agrieta si te quedas quieto; salta los agujeros |
+| ⛄ Bola de nieve gigante | joystick + 💨 | Rueda por la nieve para crecer; al chocar, la bola grande le roba a la pequeña |
+| ⚖️ El balancín | joystick + ⤴️ | Un balancín que se inclina con el peso de todos; no te caigas por los extremos |
 
 ## Probarlo en local
 

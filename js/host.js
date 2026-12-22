@@ -31,14 +31,24 @@ import waddle from './games/waddle.js';
 import lava from './games/lava.js';
 import meteor from './games/meteor.js';
 import rope from './games/rope.js';
+import pillow from './games/pillow.js';
+import sumo from './games/sumo.js';
+import bomber from './games/bomber.js';
+import paint from './games/paint.js';
+import territory from './games/territory.js';
+import colorfloor from './games/colorfloor.js';
+import thinice from './games/thinice.js';
+import bigball from './games/bigball.js';
+import seesaw from './games/seesaw.js';
 
 const GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
   gifts, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
   flap, drift, platform, waddle, lava, meteor, rope,
+  pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
-const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz']);
+const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball']);
 for (const g of GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
 const XMAS_CAT = ['navidad', '🎄 Navideños'];
 const CATS = [...(XMAS ? [XMAS_CAT] : []), ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];

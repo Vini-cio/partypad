@@ -1,0 +1,159 @@
+// El balancín: everyone stands on a giant seesaw over the snow. It tilts with everybody's weight
+// and you slide downhill. Presents fall on it too. Slide off an end and you are out.
+import { text, roundRect, INK } from './gfx.js';
+import { drawBuddy } from './buddy.js';
+import { FX } from './fx.js';
+import { clamp } from '../net.js';
+import { sfx } from '../audio.js';
+import { scoreStrip, timer, elimRanking } from './kit.js';
+
+const HALF = 620;          // half plank length
+const R = 30;
+const RUN = 340, SLIDE = 900, JUMP = 0.6;
+const MAX_TILT = 0.42;
+const DURATION = 75;
+
+export default {
+  id: 'seesaw',
+  name: 'El balancín',
+  emoji: '⚖️',
+  color: '#a1887f',
+  cat: 'accion',
+  desc: 'Todos sobre un balancín gigante que se inclina con el peso. Muévete para equilibrarlo (o para tirar a los demás) y salta con ⤴️. ¡No te caigas!',
+  controls: 'stick',
+  aLabel: '⤴️',
+  hint: 'Izquierda/derecha para moverte · ⤴️ salta',
+
+  create(api) {
+    const n = api.players.length;
+    const ps = api.players.map((p, i) => ({ p, u: (i - (n - 1) / 2) * (n > 1 ? 900 / (n - 1) : 0) * 0.6, v: 0, ix: 0, jump: 0, out: false, outAt: 0, fall: 0, fx: 0, fy: 0, fvy: 0, seed: p.seed }));
+    const gifts = []; // { u, v, y (height above plank), vy, landed, c }
+    const fx = new FX();
+    let t = 0, th = 0, om = 0, ended = false, endAt = null, giftT = 6, W = 1600, PX = 800, PY = 600;
+    const alive = () => ps.filter(s => !s.out);
+    const plankY = u => PY + Math.sin(th) * u;
+    const plankX = u => PX + Math.cos(th) * u;
+
+    function end() {
+      if (ended) return;
+      ended = true;
+      api.finish(elimRanking(ps, s => (s.out ? `${s.outAt.toFixed(1)} s` : '¡Equilibrista! 👑')));
+    }
+
+    return {
+      input(pid, msg) {
+        const s = ps.find(s => s.p.id === pid);
+        if (!s || s.out) return;
+        if (msg.k === 'stick') s.ix = clamp(+msg.x || 0, -1, 1);
+        else if (msg.k === 'a' && s.jump <= 0) { s.jump = JUMP; sfx.step(); }
+      },
+      leave(pid) {
+        const i = ps.findIndex(s => s.p.id === pid);
+        if (i >= 0) ps.splice(i, 1);
+        if (!alive().length) end();
+      },
+      update(dt) {
+        t += dt;
+        fx.update(dt);
+        if (t >= DURATION || (endAt !== null && t >= endAt)) return end();
+        // torque from everybody standing on it and from the presents
+        let torque = 0;
+        for (const s of alive()) if (s.jump <= 0) torque += s.u;
+        for (const gi of gifts) if (gi.landed) torque += gi.u * 1.5;
+        const k = 0.0003 * (1 + t / 50); // one player alone at an end tilts it about 0.3 rad
+        om += (torque * k - th * 0.6 - om * 1.4) * dt * 3;
+        th = clamp(th + om * dt, -MAX_TILT, MAX_TILT);
+        if (Math.abs(th) >= MAX_TILT) om *= 0.3;
+        giftT -= dt;
+        if (giftT <= 0) {
+          giftT = Math.max(1.5, 4.5 - t * 0.04);
+          gifts.push({ u: (Math.random() - 0.5) * HALF * 1.6, v: 0, y: 700, vy: 0, landed: false, c: ['#e8283b', '#1fa463', '#3fa7ff', '#b46bff'][Math.floor(Math.random() * 4)] });
+        }
+        for (const s of ps) {
+          if (s.out) { s.fvy += 1800 * dt; s.fy += s.fvy * dt; s.fall += dt; continue; }
+          s.jump -= dt;
+          // walking, plus sliding downhill when on the plank
+          const slide = s.jump > 0 ? 0 : Math.sin(th) * SLIDE;
+          s.v += ((s.ix * RUN) - s.v) * Math.min(1, dt * 6) + slide * dt;
+          s.v = clamp(s.v, -700, 700);
+          s.u += s.v * dt;
+          if (Math.abs(s.u) > HALF && s.jump <= 0) {
+            s.out = true; s.outAt = t;
+            s.fx = plankX(Math.sign(s.u) * HALF); s.fy = plankY(Math.sign(s.u) * HALF); s.fvy = -300;
+            sfx.fail();
+            fx.pop(s.fx, s.fy - 80, `¡${s.p.name} se cae!`, { fill: s.p.color, size: 28 });
+            api.sendTo(s.p.id, { t: 'vibrate', ms: 400 });
+            api.sendTo(s.p.id, { t: 'toast', text: '⚖️ ¡Te caíste del balancín!', kind: 'no' });
+          } else if (Math.abs(s.u) > HALF) s.u = Math.sign(s.u) * HALF; // in the air over the end: hold on
+        }
+        // simple bumps along the plank
+        const al = alive().filter(s => s.jump <= 0).sort((a, b) => a.u - b.u);
+        for (let i = 1; i < al.length; i++) {
+          const a = al[i - 1], b = al[i];
+          if (b.u - a.u < R * 1.8) { const m = (a.u + b.u) / 2; a.u = m - R * 0.9; b.u = m + R * 0.9; const av = a.v; a.v = b.v * 0.8; b.v = av * 0.8; }
+        }
+        for (let i = gifts.length - 1; i >= 0; i--) {
+          const gi = gifts[i];
+          if (!gi.landed) {
+            gi.vy += 1500 * dt; gi.y -= gi.vy * dt;
+            if (gi.y <= 0) {
+              gi.y = 0; gi.landed = true; sfx.stack(); fx.shake(4, 0.1);
+              for (const s of alive()) if (Math.abs(s.u - gi.u) < 60 && s.jump <= 0) { s.v += Math.sign(s.u - gi.u || 1) * 500; api.sendTo(s.p.id, { t: 'vibrate', ms: 100 }); }
+            }
+          } else {
+            gi.v += Math.sin(th) * SLIDE * 0.7 * dt;
+            gi.u += gi.v * dt;
+            if (Math.abs(gi.u) > HALF + 40) gifts.splice(i, 1);
+          }
+        }
+        const left = alive();
+        if ((left.length === 0 || (left.length === 1 && ps.length > 1)) && endAt === null) endAt = t + 1.5;
+      },
+      draw(g, w, h) {
+        const s = Math.min(w / 1600, h / 900);
+        W = 1600; PX = 800; PY = 600;
+        const sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#ffcc80'); sky.addColorStop(1, '#ffe0b2');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        const [ox, oy] = fx.offset();
+        g.save();
+        g.translate((w - 1600 * s) / 2 + ox, (h - 900 * s) / 2 + oy);
+        g.scale(s, s);
+        // snowy hills far below
+        g.fillStyle = '#fff';
+        g.beginPath(); g.moveTo(-200, 1000); for (let x = -200; x <= 1800; x += 50) g.lineTo(x, 820 + Math.sin(x / 120) * 20); g.lineTo(1800, 1000); g.closePath(); g.fill();
+        g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        // pivot
+        g.fillStyle = '#8d6e63'; g.beginPath(); g.moveTo(PX, PY + 10); g.lineTo(PX + 90, 840); g.lineTo(PX - 90, 840); g.closePath(); g.fill(); g.stroke();
+        // plank
+        g.save(); g.translate(PX, PY); g.rotate(th);
+        roundRect(g, -HALF - 20, 0, HALF * 2 + 40, 34, 12); g.fillStyle = '#c98a4b'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        g.fillStyle = '#e8283b'; g.fillRect(-HALF - 20, 4, 40, 26); g.fillRect(HALF - 20, 4, 40, 26);
+        for (const gi of gifts) {
+          roundRect(g, gi.u - 26, -gi.y - 50, 52, 50, 8); g.fillStyle = gi.c; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+          g.fillStyle = '#ffd34d'; g.fillRect(gi.u - 5, -gi.y - 50, 10, 50);
+        }
+        g.restore();
+        for (const pl of ps) {
+          if (pl.out) {
+            if (pl.fall < 1.5) drawBuddy(g, pl.fx, pl.fy, R, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, mood: 'ouch', tilt: pl.fall * 5, shadow: false });
+            continue;
+          }
+          const lift = pl.jump > 0 ? Math.sin((1 - pl.jump / JUMP) * Math.PI) * 90 : 0;
+          const x = plankX(pl.u), y = plankY(pl.u);
+          const danger = Math.abs(pl.u) > HALF - 120;
+          drawBuddy(g, x, y - lift, R, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, tilt: th, lookX: pl.ix, mood: danger ? 'ouch' : 'focus', walk: Math.abs(pl.v) > 40 ? t * 12 : 0 });
+          text(g, pl.p.name, x, y - lift - R * 2.9, 18, { fill: pl.p.color });
+        }
+        // tilt meter
+        roundRect(g, 800 - 160, 110, 320, 22, 11); g.fillStyle = 'rgba(255,255,255,.8)'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+        g.fillStyle = Math.abs(th) > MAX_TILT * 0.7 ? '#e8283b' : '#2ecc71';
+        g.beginPath(); g.arc(800 + (th / MAX_TILT) * 150, 121, 13, 0, Math.PI * 2); g.fill(); g.stroke();
+        fx.draw(g);
+        g.restore();
+        scoreStrip(g, ps, '⚖️', p => (p.out ? p.outAt : 1e4), { text: p => (p.out ? '💥' : '🧍'), dim: p => p.out });
+        timer(g, w, DURATION - t);
+      },
+    };
+  },
+};
