@@ -18,6 +18,7 @@ export default {
   cat: 'social',
   desc: 'Sale una frase navideña con un hueco: escribe lo más gracioso y votad la mejor sin saber de quién es.',
   controls: 'custom',
+  upright: true, // people type here: no turning the phone between screens
   minPlayers: 3,
 
   create(api) {

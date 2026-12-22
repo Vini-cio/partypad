@@ -18,6 +18,7 @@ export default {
   cat: 'social',
   desc: 'Cada uno escribe una anécdota navideña, verdadera o inventada. Los demás votan si es verdad. ¡Engaña para ganar!',
   controls: 'custom',
+  upright: true, // people type here: no turning the phone between screens
   minPlayers: 3,
 
   create(api) {

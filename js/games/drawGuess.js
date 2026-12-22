@@ -26,6 +26,7 @@ export default {
   color: '#b46bff',
   desc: 'Uno dibuja en su móvil y los demás adivinan escribiendo. ¡Cuanto antes aciertes, más puntos!',
   controls: 'custom',
+  upright: true, // people type here: no turning the phone between screens
   minPlayers: 2,
   snow: false,
 

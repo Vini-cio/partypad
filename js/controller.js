@@ -339,7 +339,7 @@ function render(m) {
   // leaving the typing screen with the keyboard still open (say, it is now your turn to act): close it and put
   // the page back in place, or iOS can leave it shifted and the new screen looks blank
   if (m.screen !== 'guess' && document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();
-  rotWanted = !UPRIGHT_SCREENS.includes(m.screen);
+  rotWanted = !m.upright && !UPRIGHT_SCREENS.includes(m.screen);
   applyRot();
   if (currentScreen !== m.screen && m.screen !== 'guess') window.scrollTo(0, 0);
   const same = currentScreen === m.screen;
@@ -818,7 +818,8 @@ function addGuessLog(text, kind) {
   while ($('#guessLog').children.length > 5) $('#guessLog').lastChild.remove();
 }
 // iOS can leave the page shifted up after the keyboard closes: put it back
-$('#guessIn').addEventListener('blur', () => setTimeout(() => window.scrollTo(0, 0), 50));
+// iOS keeps the page shifted for a moment after the keyboard closes: put it back, and measure again once it settles
+$('#guessIn').addEventListener('blur', () => { for (const ms of [50, 350, 900]) setTimeout(() => { window.scrollTo(0, 0); applyRot(); }, ms); });
 $('#guessForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#guessIn').value.trim();

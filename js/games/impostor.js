@@ -23,6 +23,7 @@ export default {
   color: '#ff6fb5',
   desc: 'Todos tienen la misma palabra secreta… menos el impostor. Dad pistas en voz alta y votad quién es.',
   controls: 'custom',
+  upright: true, // people type here: no turning the phone between screens
   minPlayers: 3,
 
   create(api) {

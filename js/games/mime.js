@@ -31,6 +31,7 @@ export default {
   cat: 'social',
   desc: 'A uno le sale algo en el móvil y lo representa sin hablar. Los demás escriben qué es. ¡Nada de sonidos!',
   controls: 'custom',
+  upright: true, // people type here: no turning the phone between screens
   minPlayers: 2,
 
   create(api) {

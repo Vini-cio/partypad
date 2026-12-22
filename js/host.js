@@ -544,18 +544,18 @@ function screenFor(p) {
       const d = current.def;
       const how = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' }[d.controls] || '';
       const here = [...current.ids].filter(id => players.get(id)?.conn);
-      return { t: 'screen', screen: 'ready', emoji: d.emoji, name: d.name, desc: d.desc, how, steps: tutorialSteps(d).map(st => `${ICON[st.do]} ${st.text}`), stepT: STEP_T, done: current.ready.has(p.pid), n: here.filter(id => current.ready.has(id)).length, of: here.length };
+      return { t: 'screen', screen: 'ready', upright: !!d.upright, emoji: d.emoji, name: d.name, desc: d.desc, how, steps: tutorialSteps(d).map(st => `${ICON[st.do]} ${st.text}`), stepT: STEP_T, done: current.ready.has(p.pid), n: here.filter(id => current.ready.has(id)).length, of: here.length };
     }
     if (current.phase === 'countdown') {
       const d = current.def;
       const how = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' }[d.controls] || '';
-      return { t: 'screen', screen: 'msg', text: `${d.emoji} ${d.name}`, sub: `${d.desc}${how ? ` · ${how}` : ''}`, how: true, look: true };
+      return { t: 'screen', screen: 'msg', upright: !!d.upright, text: `${d.emoji} ${d.name}`, sub: `${d.desc}${how ? ` · ${how}` : ''}`, how: true, look: true };
     }
     const custom = current.inst.screenFor?.(p.pid);
     const d = current.def;
     const game = `${d.emoji} ${d.name}`;
-    if (custom) return { game, ...custom };
-    return { t: 'screen', screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint, game };
+    if (custom) return { game, upright: !!d.upright, ...custom };
+    return { t: 'screen', upright: !!d.upright, screen: d.controls, label: d.tapLabel, a: d.aLabel, hint: d.hint, game };
   }
   if (mode === 'final') {
     const me = current.ranks.find(r => r.p === p);
@@ -592,7 +592,7 @@ function startGame(id) {
   current = { def, phase: 'ready', readyT: READY_MAX, ready: new Set(), t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
     players: list,
-    sendTo: (pid, msg) => send(players.get(pid)?.conn, msg && msg.t === 'screen' ? { game: `${def.emoji} ${def.name}`, ...msg } : msg),
+    sendTo: (pid, msg) => send(players.get(pid)?.conn, msg && msg.t === 'screen' ? { game: `${def.emoji} ${def.name}`, upright: !!def.upright, ...msg } : msg),
     finish: ranking => beginFinale(ranking),
   });
   mode = 'game';
