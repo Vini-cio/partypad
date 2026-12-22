@@ -221,3 +221,55 @@ export function drawSnowman(g, x, y, s = 1, o = {}) {
   g.restore();
   return { x: x + (local[0] ?? side * 96) * s, y: y + (local[1] ?? -206) * s };
 }
+
+// Background around a top-down arena. r = the arena on screen { x, y, w, h }.
+// Outdoors: sky, mountains peeking behind, snowy ground, pines in the margins and a shadow under the arena.
+// o.indoor: a cosy room instead (wallpaper, a garland of lights and a wooden floor).
+export function arenaBackdrop(g, w, h, r, o = {}) {
+  const t = performance.now() / 1000;
+  if (o.indoor) {
+    const wall = g.createLinearGradient(0, 0, 0, h);
+    wall.addColorStop(0, o.wall || '#7a2e3a'); wall.addColorStop(1, shade(o.wall || '#7a2e3a', -0.35));
+    g.fillStyle = wall; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.05)';
+    for (let x = 0; x < w; x += 56) g.fillRect(x, 0, 24, h);
+    const floorY = r.y + r.h * 0.35;
+    const wood = g.createLinearGradient(0, floorY, 0, h);
+    wood.addColorStop(0, '#a8703f'); wood.addColorStop(1, '#6b4223');
+    g.fillStyle = wood; g.fillRect(0, floorY, w, h - floorY);
+    g.strokeStyle = 'rgba(60,30,10,.35)'; g.lineWidth = 2;
+    for (let y = floorY + 30; y < h; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    // garland with blinking bulbs along the top
+    g.strokeStyle = '#1a6b3a'; g.lineWidth = 8;
+    g.beginPath(); for (let x = 0; x <= w; x += 20) g.lineTo(x, 70 + Math.sin(x / 90) * 10); g.stroke();
+    const cols = ['#ff3b3b', '#ffd34d', '#4fc3ff', '#2ecc71', '#ff6fb5'];
+    for (let i = 0, x = 30; x < w; x += 70, i++) {
+      const on = Math.sin(t * 3 + i * 1.7) > -0.3;
+      g.fillStyle = on ? cols[i % cols.length] : shade(cols[i % cols.length], -0.5);
+      g.beginPath(); g.ellipse(x, 84 + Math.sin(x / 90) * 10, 7, 10, 0, 0, Math.PI * 2); g.fill();
+    }
+  } else {
+    sky(g, w, h, t, o.mood || 'day', { clouds: o.mood !== 'night', to: 0.5, sunX: 0.9, sunY: 0.12 });
+    const groundY = Math.min(h * 0.45, r.y + 60);
+    mountains(g, w, groundY, { mood: o.mood, height: Math.max(80, groundY - 30) * 0.8 });
+    snowGround(g, w, groundY, h - groundY, t, { outline: false, bump: 4, deep: o.mood === 'night' ? '#9fb6d6' : '#cfe5f7' });
+    if (o.mood === 'night') { g.fillStyle = 'rgba(10,20,60,.35)'; g.fillRect(0, groundY, w, h - groundY); }
+    // pines in the side margins when there is room
+    const left = r.x, right = w - (r.x + r.w);
+    for (const [x0, room] of [[0, left], [r.x + r.w, right]]) {
+      if (room < 50) continue;
+      for (let k = 0; k < 4; k++) {
+        const s = Math.min(room * 0.9, 120) * (0.7 + (k % 2) * 0.3);
+        pine(g, x0 + room * (k % 2 ? 0.65 : 0.35), groundY + 40 + k * (h - groundY - 40) / 4 + s * 0.6, s, { dark: o.mood === 'night' });
+      }
+    }
+  }
+  // soft shadow under the arena
+  if (o.shadow === false) return;
+  g.fillStyle = 'rgba(10,20,50,.28)';
+  g.beginPath();
+  const R = 30;
+  g.moveTo(r.x + R + 10, r.y + 16); g.arcTo(r.x + r.w + 18, r.y + 16, r.x + r.w + 18, r.y + r.h + 22, R);
+  g.arcTo(r.x + r.w + 18, r.y + r.h + 22, r.x + 10, r.y + r.h + 22, R); g.arcTo(r.x + 10, r.y + r.h + 22, r.x + 10, r.y + 16, R);
+  g.arcTo(r.x + 10, r.y + 16, r.x + r.w + 18, r.y + 16, R); g.fill();
+}

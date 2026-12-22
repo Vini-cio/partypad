@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { fitWorld, scoreStrip, readStick, steer, separate, elimRanking } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const COLS = 8, ROWS = 5, TW = 200, TH = 180;
 const W = COLS * TW, H = ROWS * TH;
@@ -101,8 +102,8 @@ export default {
         } else if (phase === 'drop' && pt > 1.4) { phase = 'calm'; pt = 0.6; }
       },
       draw(g, w, h) {
-        g.fillStyle = '#141428'; g.fillRect(0, 0, w, h);
         const { s, ax, ay } = fitWorld(w, h, W, H, 120, 16);
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: (W) * s, h: (H) * s }, { indoor: true, wall: '#2c2c5a' });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ax + ox, ay + oy);

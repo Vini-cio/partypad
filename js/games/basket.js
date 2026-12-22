@@ -5,6 +5,7 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
 import { scoreStrip, timer, hurry } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const DURATION = 45;
 const FLIGHT = 0.8;
@@ -87,7 +88,7 @@ export default {
         }
       },
       draw(g, w, h) {
-        g.fillStyle = '#3a2412'; g.fillRect(0, 0, w, h);
+        arenaBackdrop(g, w, h, { x: 12, y: 84, w: w - 24, h: h - 96 }, { indoor: true, wall: '#2f4f7a' });
         const n = Math.max(1, ps.length);
         const cols = n <= 2 ? n : n <= 4 ? 2 : 4;
         const rows = Math.ceil(n / cols);

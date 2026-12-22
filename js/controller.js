@@ -218,6 +218,7 @@ function onData(msg) {
 }
 
 let currentScreen = '';
+let lobbyShownAt = 0;
 // A little badge with my photo/colour and name on the game controllers.
 function hud(on, game = '') {
   document.body.classList.toggle('has-hud', on);
@@ -255,6 +256,8 @@ function render(m) {
           ${g.votes ? `<b class="gv">${g.votes}</b>` : ''}
         </button>`).join('') : '';
       }).join('');
+      if (!same) lobbyShownAt = Date.now();
+      $('#lobbyFinal').classList.toggle('hidden', !m.canFinal);
       lobbyState = m;
       startVoteClock(m.left);
       if (!same) $('#lobby').scrollTop = 0;
@@ -301,7 +304,8 @@ function render(m) {
       $('#padsTitle').textContent = m.title || '';
       $('#padsSub').textContent = m.sub || '';
       const grid = $('#padsGrid');
-      grid.className = `pads${m.row ? ' row' : m.pads.length <= 2 ? ' two' : ''}${m.pads.every(p => !p.label) ? ' bare' : ''}`;
+      grid.className = `pads${m.row ? ' row' : m.pads.length <= 2 ? ' two' : ''}${m.pads.every(p => !p.label) ? ' bare' : ''}${m.cols ? ' cols' : ''}`;
+      grid.style.setProperty('--cols', m.cols || '');
       grid.dataset.lock = m.lock ? '1' : '';
       grid.innerHTML = m.pads.map((p, i) => `<button data-i="${i}" style="--c:${p.color}">${p.icon ? `<span class="pi">${p.icon}</span>` : ''}${esc(p.label || '')}</button>`).join('');
       if (!same) $('#pads').scrollTop = 0;
@@ -346,8 +350,19 @@ function render(m) {
     case 'results': {
       const medal = ['🥇', '🥈', '🥉'][m.rank - 1];
       mood = m.rank === 1 ? 'win' : m.rank && m.rank > Math.ceil(m.of / 2) ? 'sad' : 'happy';
-      $('#resRank').textContent = m.rank ? `${medal || ''} ${m.rank}º de ${m.of}` : 'Fin de la partida';
-      $('#resLabel').textContent = m.rank ? `${m.label} · +${m.pts} pts` : '';
+      if (m.final) {
+        $('#resRank').textContent = m.text;
+        $('#resLabel').textContent = m.sub || '';
+        $('#menuBtn').textContent = '↩ Volver al menú';
+        $('#finalPhoneBtn').classList.add('hidden');
+        lockMenu(0);
+      } else {
+        $('#resRank').textContent = m.rank ? `${medal || ''} ${m.rank}º de ${m.of}` : 'Fin de la partida';
+        $('#resLabel').textContent = m.rank ? `${m.label} · +${m.pts} pts` : '';
+        $('#finalPhoneBtn').classList.toggle('hidden', !m.canFinal);
+        // the buttons stay locked for a few seconds so a player still mashing does not skip the results
+        if (!same) { $('#menuBtn').textContent = '🗳️ Votar el siguiente juego'; lockMenu(m.wait ?? 6); }
+      }
       $('#resLeader').classList.remove('hidden');
       $('#resWait').textContent = '';
       view('results');
@@ -385,7 +400,7 @@ $('#change').addEventListener('click', () => view('join'));
 
 $('#gamePick').addEventListener('click', e => {
   const b = e.target.closest('button[data-game]');
-  if (!b || b.disabled) return;
+  if (!b || b.disabled || Date.now() - lobbyShownAt < 1500) return;
   navigator.vibrate?.(15);
   send(conn, { t: 'vote', game: b.dataset.game });
 });
@@ -407,6 +422,22 @@ function paintVoteLine() {
   $('#lobbyText').textContent = line;
 }
 $('#menuBtn').addEventListener('click', () => send(conn, { t: 'menu' }));
+$('#finalPhoneBtn').addEventListener('click', () => send(conn, { t: 'final' }));
+$('#lobbyFinal').addEventListener('click', () => send(conn, { t: 'final' }));
+let menuTimer = null;
+function lockMenu(secs) {
+  clearInterval(menuTimer);
+  const btns = [$('#menuBtn'), $('#finalPhoneBtn')];
+  const end = Date.now() + secs * 1000;
+  const tick = () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    for (const b of btns) b.disabled = left > 0;
+    if (!$('#menuBtn').textContent.startsWith('↩')) $('#menuBtn').textContent = left > 0 ? `⏳ Mira quién ha ganado… ${left}` : '🗳️ Votar el siguiente juego';
+    if (left <= 0) clearInterval(menuTimer);
+  };
+  tick();
+  if (secs > 0) menuTimer = setInterval(tick, 250);
+}
 
 // ---------------------------------------------------------------- tap button
 

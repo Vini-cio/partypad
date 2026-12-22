@@ -92,6 +92,19 @@ js/games/<juego>.js un fichero por minijuego
 | 🎣 Pesca en el hielo | botón | Toca cuando se hunda el flotador; los peces grandes pelean y hay que tocar rápido |
 | 👻 Fantasma pilla-pilla | joystick + 💨 | El fantasma persigue al resto y quien es tocado se convierte; cada segundo como persona puntúa |
 
+### 🎉 Fiesta de minijuegos
+
+Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión propia y navideña.
+
+| Juego | Mando | Idea |
+|---|---|---|
+| 🎈 Globo navideño | Inflar / Plantarse | Infla tu globo para sumar puntos, pero cada uno revienta en un punto secreto; plántate a tiempo |
+| 🧨 Petardo caliente | joystick + 💨 | Pasa el petardo tocando a otro antes de que explote; el último en pie gana (mín. 2) |
+| ⏱️ Clava el tiempo | botón | Para el reloj justo en los segundos que pide la tele; la cuenta se esconde a mitad |
+| 🪢 Tira y afloja | botón | Dos equipos tocan sin parar para arrastrar la cuerda; si juegas solo, contra los duendes |
+| 🚪 Puertas de la suerte | botones numerados | Elige una puerta del calendario de Adviento; detrás de una hay carbón y quien la abre queda fuera |
+| 🧝 Aplasta duendes | cuadrícula 3×3 | Toca la chimenea por la que asoma el duende (+1); el dorado vale 3 y Papá Noel resta 2 |
+
 ## La noche de juegos
 
 - **Votación**: cada móvil vota el siguiente juego; si hay empate se sortea. La opción **🎲 Sorpresa** elige un juego
@@ -99,6 +112,13 @@ js/games/<juego>.js un fichero por minijuego
 - **Cuenta atrás**: mientras la tele presenta el juego, cada móvil explica en qué consiste y qué mando usa.
 - **🏆 Podio final**: el botón de la tele (aparece tras el primer juego) muestra el podio con los puntos de toda la noche
   y los premios (más victorias, siempre en el podio, gran remontada, farolillo rojo). «Nueva partida» pone todo a cero.
+- **Desde el móvil**: en la votación y en los resultados hay un botón para abrir el podio final en la tele, y desde el
+  podio cualquiera puede volver al menú.
+- **Pausa tras los resultados**: el botón del móvil para volver al menú se bloquea 6 segundos (y la tele ignora antes
+  ese aviso), y los votos de los primeros 1,5 s del menú no cuentan. Así quien sigue aporreando la pantalla no se salta
+  quién ha ganado.
+- **🎵 Música**: villancico original de fondo en la tele (campanas, bajo y cascabeles con WebAudio) mientras se elige
+  juego y en los resultados; se calla durante los juegos. El botón 🎵 la quita y se recuerda.
 - **El móvil, en horizontal**: todos los mandos están pensados para el móvil tumbado. En Android, al unirse pasa a
   pantalla completa y se bloquea en horizontal; en iPhone sale un aviso para girarlo. El doble toque y el pellizco no
   hacen zoom (el iPhone ignora `user-scalable=no`, así que se bloquea por código en `controller.js`).
@@ -163,6 +183,8 @@ Los juegos de «mira la tele y pulsa el botón correcto» (jersey, gorros, luces
 `js/games/quick.js`: el juego solo define cómo es cada ronda y cómo se dibuja.
 Para los decorados de invierno usa `js/games/art.js`: cielo (`sky`), montañas, abetos nevados (`pine`), suelo de nieve,
 `winterScene` (todo junto) y un muñeco de nieve completo (`drawSnowman`) que puede sujetar algo con la mano.
+Para los juegos de pista vista desde arriba, `arenaBackdrop(g, w, h, rect, mood)` pinta el paisaje alrededor de la pista
+(cielo, montañas y abetos; o con `{ indoor: true }` un salón con guirnalda y suelo de madera).
 Los textos de los juegos de hablar (preguntas, frases, regalos, mímicas, palabras prohibidas) están en `js/games/content.js`.
 
 Para que se vea como el resto, dibuja a los jugadores con `drawBuddy()` (de `buddy.js`), usa `FX` para los efectos

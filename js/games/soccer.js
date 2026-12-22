@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { fitWorld, timer, hurry, readStick, steer, separate, makeTeams, teamRanking, TEAMS } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, R = 30, BR = 18;
 const GOAL = 260, SPEED = 380, KICK = 1150, KICK_CD = 0.45;
@@ -121,8 +122,8 @@ export default {
         }
       },
       draw(g, w, h) {
-        g.fillStyle = '#2e5d3a'; g.fillRect(0, 0, w, h);
         const { s, ax, ay } = fitWorld(w, h, W, H, 84, 24);
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: (W) * s, h: (H) * s }, { mood: 'day' });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ax + ox, ay + oy);

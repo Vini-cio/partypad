@@ -7,6 +7,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { fitWorld, readStick, steer, separate, scoreStrip, timer, hurry } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, R = 34;
 const DURATION = 60;
@@ -149,8 +150,8 @@ export default {
         }
       },
       draw(g, w, h) {
-        g.fillStyle = '#0d1b33'; g.fillRect(0, 0, w, h);
         const { s: sc, ax, ay } = fitWorld(w, h, W, H, 80, 8);
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: (W) * sc, h: (H) * sc }, { mood: 'night' });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ax + ox, ay + oy);

@@ -7,6 +7,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { timer, elimRanking } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const CX = 800, CY = 470, RAD = 400;
 const PR = 18, PADDLE = 85, LIVES = 3;
@@ -153,8 +154,8 @@ export default {
         }
       },
       draw(g, w, h) {
-        g.fillStyle = '#123'; g.fillRect(0, 0, w, h);
         const s = Math.min(w / 1600, h / 940);
+        arenaBackdrop(g, w, h, { x: (w - 1600 * s) / 2 + 300 * s, y: (h - 940 * s) / 2 + 80 * s, w: 1000 * s, h: 800 * s }, { mood: 'night', shadow: false });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate((w - 1600 * s) / 2 + ox, (h - 940 * s) / 2 + oy + 10);

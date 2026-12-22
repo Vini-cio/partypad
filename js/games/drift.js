@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { fitWorld, scoreStrip, timer, hurry } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900;
 const CX = 800, CY = 450, L = 360, RAD = 270, HALF = 120; // straights half-length, curve radius, half track width
@@ -118,9 +119,8 @@ export default {
         if (skids.length > 400) skids.splice(0, skids.length - 400);
       },
       draw(g, w, h) {
-        g.fillStyle = '#4caf50';
-        g.fillRect(0, 0, w, h);
         const { s, ax, ay } = fitWorld(w, h, W, H, 80, 10);
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: (W) * s, h: (H) * s }, { mood: 'day' });
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ax + ox, ay + oy);

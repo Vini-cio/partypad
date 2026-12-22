@@ -20,6 +20,7 @@ export function unlockAudio() {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (ac.state === 'suspended') ac.resume();
+    applyMusic();
   } catch (e) {
     console.warn('audio unavailable', e);
   }
@@ -30,6 +31,7 @@ export const soundOn = () => enabled;
 export function setSound(on) {
   enabled = on;
   localStorage.setItem('pp-sound', on ? 'on' : 'off');
+  applyMusic();
 }
 
 const live = () => enabled && ac && ac.state === 'running';
@@ -137,4 +139,80 @@ export const sfx = {
     }
     for (let i = 0; i < 8; i++) noise(0.06, { vol: 0.05, freq: 7000, at: i * beat * 2 });
   },
+};
+
+// ---------------------------------------------------------------- background music
+// An original little Christmas tune (bells, bass and sleigh bells) for the lobby and the results.
+// It is scheduled a moment ahead with the audio clock, so it keeps time even if the page stutters.
+const BPM = 112, EIGHTH = 60 / BPM / 2;
+// Each group is four eighths; '-' holds the previous note, '.' is a rest.
+const TUNE = [
+  'E5 G5 A5 G5', 'E5 - C5 -', 'D5 E5 F5 E5', 'D5 - G4 -',
+  'E5 G5 A5 G5', 'E5 - C5 E5', 'D5 - G5 -', 'C5 - - -',
+  'F5 - A5 F5', 'E5 - G5 E5', 'D5 E5 F5 D5', 'E5 - G5 -',
+  'A5 G5 F5 E5', 'D5 - G5 B4', 'C5 - E5 G5', 'C6 - . .',
+];
+const CHORDS = ['C', 'C', 'G', 'G', 'C', 'C', 'G', 'C', 'F', 'C', 'G', 'C', 'F', 'G', 'C', 'C'];
+const BASS = { C: [130.81, 196.0], F: [174.61, 261.63], G: [196.0, 293.66] };
+const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const freq = n => 440 * 2 ** ((SEMI[n[0]] + (n[1] === '#' ? 1 : 0) + 12 * (+n.at(-1) + 1) - 69) / 12);
+const STEPS = TUNE.flatMap(gr => gr.split(' '));
+
+let musicOn = localStorage.getItem('pp-music') !== 'off';
+let wanted = false, musicGain = null, timer = null, nextT = 0, step = 0;
+
+function voice(f, t0, dur, type, vol) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(musicGain);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function bells(t0, k) {
+  const n = STEPS[k];
+  if (n && n !== '-' && n !== '.') {
+    let len = 1;
+    while (STEPS[(k + len) % STEPS.length] === '-') len++;
+    const f = freq(n), dur = Math.min(1.2, EIGHTH * len + 0.35);
+    voice(f, t0, dur, 'sine', 0.5);
+    voice(f * 2, t0, dur * 0.5, 'sine', 0.12);
+    voice(f * 3.01, t0, 0.12, 'triangle', 0.05);
+  }
+  const g = Math.floor(k / 4), i = k % 4;
+  const [root, fifth] = BASS[CHORDS[g % CHORDS.length]];
+  if (i === 0) voice(root, t0, EIGHTH * 1.8, 'triangle', 0.55);
+  if (i === 2) voice(fifth, t0, EIGHTH * 1.5, 'triangle', 0.35);
+  // sleigh bells on the off-beats
+  if (k % 2) {
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+    const gg = ac.createGain(); gg.gain.setValueAtTime(0.09, t0); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+    src.connect(f).connect(gg).connect(musicGain); src.start(t0); src.stop(t0 + 0.1);
+  }
+}
+function schedule() {
+  while (nextT < ac.currentTime + 0.4) {
+    bells(nextT, step % STEPS.length);
+    nextT += EIGHTH;
+    step++;
+  }
+}
+function applyMusic() {
+  if (!ac) return;
+  if (!musicGain) { musicGain = ac.createGain(); musicGain.gain.value = 0.0001; musicGain.connect(master); }
+  const on = wanted && musicOn && enabled;
+  const now = ac.currentTime;
+  musicGain.gain.cancelScheduledValues(now);
+  musicGain.gain.setValueAtTime(Math.max(0.0001, musicGain.gain.value), now);
+  musicGain.gain.exponentialRampToValueAtTime(on ? 0.16 : 0.0001, now + (on ? 1.2 : 0.5));
+  if (on && !timer) { nextT = now + 0.1; step = 0; timer = setInterval(schedule, 100); }
+  if (!on && timer) { const tm = timer; timer = null; setTimeout(() => clearInterval(tm), 600); } // let the fade finish
+}
+export const music = {
+  on: () => musicOn,
+  set(on) { musicOn = on; localStorage.setItem('pp-music', on ? 'on' : 'off'); applyMusic(); },
+  play() { wanted = true; applyMusic(); },
+  stop() { wanted = false; applyMusic(); },
 };

@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { fitWorld, readStick, separate, scoreStrip, timer } from './kit.js';
+import { arenaBackdrop } from './art.js';
 
 const COLS = 11, ROWS = 6, CELL = 130, WALL = 16, R = 20;
 const W = COLS * CELL, H = ROWS * CELL;
@@ -161,8 +162,8 @@ export default {
         separate(live().filter(s => !s.done && s.fall <= 0), () => R);
       },
       draw(g, w, h) {
-        g.fillStyle = '#2a1a4a'; g.fillRect(0, 0, w, h);
         const { s: sc, ax, ay } = fitWorld(w, h, W + 40, H + 40, 84, 12);
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: (W + 40) * sc, h: (H + 40) * sc }, { indoor: true, wall: '#3a2a6a' });
         g.save();
         g.translate(ax + 20 * sc, ay + 20 * sc);
         g.scale(sc, sc);

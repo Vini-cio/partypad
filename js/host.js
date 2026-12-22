@@ -1,7 +1,7 @@
 // The TV: opens a room, shows the QR, keeps the players and runs the games.
 // Phones only send inputs; all game state lives here.
 import { PREFIX, MAX_PLAYERS, COLORS, randomCode, send } from './net.js';
-import { unlockAudio, audioReady, soundOn, setSound, sfx } from './audio.js';
+import { unlockAudio, audioReady, soundOn, setSound, sfx, music } from './audio.js';
 import { drawBuddy } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
@@ -54,6 +54,12 @@ import tray from './games/tray.js';
 import maze from './games/maze.js';
 import fishing from './games/fishing.js';
 import ghost from './games/ghost.js';
+import balloon from './games/balloon.js';
+import hotbomb from './games/hotbomb.js';
+import clock from './games/clock.js';
+import tug from './games/tug.js';
+import doors from './games/doors.js';
+import elves from './games/elves.js';
 
 const GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
@@ -62,14 +68,19 @@ const GAMES = [
   pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
   soccer, hockey, basket, volley, catapult, targets,
   jersey, cups, lights, bridge, tray, maze, fishing, ghost,
+  balloon, hotbomb, clock, tug, doors, elves,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
 const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
 for (const g of GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
 const XMAS_CAT = ['navidad', '🎄 Navideños'];
-const CATS = [...(XMAS ? [XMAS_CAT] : []), ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
+const CATS = [...(XMAS ? [XMAS_CAT] : []), ['fiesta', '🎉 Fiesta de minijuegos'], ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
 const COUNTDOWN = 3;
 const RESULTS_TIMEOUT = 25000;
+// After a game nobody can leave the results before this, so a player still mashing the button
+// does not skip the winner by accident; votes right after the lobby opens are ignored too.
+const RESULTS_MIN = 6000, LOBBY_GRACE = 1500;
+let resultsAt = 0, lobbyAt = 0;
 const VOTE_TIME = 20000; // from the first vote
 const ALL_VOTED_TIME = 3000; // once everybody has voted
 const ROULETTE_TIME = 2800; // tie-break animation
@@ -270,7 +281,9 @@ function photoPart(p, msg) {
 function onMessage(p, msg) {
   if (msg.t === 'photo') photoPart(p, msg);
   else if (msg.t === 'vote') castVote(p, msg.game);
-  else if (msg.t === 'menu' && mode === 'results') toLobby();
+  else if (msg.t === 'menu' && mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN) toLobby();
+  else if (msg.t === 'menu' && mode === 'final') toLobby();
+  else if (msg.t === 'final' && (mode === 'lobby' || (mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN))) showFinal();
   else if (msg.t === 'in' && mode === 'game' && current.phase === 'play' && current.ids.has(p.pid)) {
     current.inst.input(p.pid, msg);
   }
@@ -288,7 +301,7 @@ const gameList = () => GAMES.map(g => ({ id: g.id, name: g.name, emoji: g.emoji,
 // ---------------------------------------------------------------- voting the next game
 
 function castVote(p, id) {
-  if (mode !== 'lobby' || deciding || !p.conn) return;
+  if (mode !== 'lobby' || deciding || !p.conn || Date.now() - lobbyAt < LOBBY_GRACE) return;
   const def = id === SURPRISE.id ? SURPRISE : GAMES.find(g => g.id === id);
   if (!def) return;
   if (def !== SURPRISE && !canPlay(def)) {
@@ -407,6 +420,7 @@ function screenFor(p) {
     }
     return {
       t: 'screen', screen: 'lobby', cats: CATS, games: gameList(), myVote: votes.get(p.pid) || null,
+      canFinal: history.length > 0,
       surprise: { ...SURPRISE, votes: voteCount(SURPRISE.id), fresh: GAMES.filter(g => canPlay(g) && !played.has(g.id)).length },
       voted: votes.size, total: online().length, left: voteDeadline ? Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000)) : null,
     };
@@ -427,13 +441,14 @@ function screenFor(p) {
   if (mode === 'final') {
     const me = current.ranks.find(r => r.p === p);
     const mine = current.awards.filter(a => a.who.includes(p)).map(a => `${a.icon} ${a.title}`);
-    return { t: 'screen', screen: 'msg', text: me ? `🏆 Quedaste ${me.rank}º de ${current.ranks.length}` : '🏆 ¡Gran final!', sub: `${p.score} pts en ${history.length} juego${history.length === 1 ? '' : 's'}${mine.length ? ' · ' + mine.join(' · ') : ''}`, look: true };
+    return { t: 'screen', screen: 'results', final: true, text: me ? `🏆 Quedaste ${me.rank}º de ${current.ranks.length}` : '🏆 ¡Gran final!', rank: me?.rank, sub: `${p.score} pts en ${history.length} juego${history.length === 1 ? '' : 's'}${mine.length ? ' · ' + mine.join(' · ') : ''}`, look: true };
   }
   // results
   const r = current?.results?.find(r => r.id === p.pid);
   return {
     t: 'screen', screen: 'results',
     rank: r ? r.rank : null, of: current?.results?.length || 0, label: r ? r.label : '', pts: r ? r.pts : 0,
+    wait: Math.max(0, Math.ceil((resultsAt + RESULTS_MIN - Date.now()) / 1000)), canFinal: history.length > 0,
   };
 }
 
@@ -460,6 +475,7 @@ function startGame(id) {
     finish: ranking => finishGame(ranking),
   });
   mode = 'game';
+  music.stop();
   show('stage');
   resize();
   pushScreens();
@@ -469,6 +485,7 @@ function startGame(id) {
 function finishGame(ranking) {
   if (!current || current.ended) return;
   current.ended = true;
+  resultsAt = Date.now();
   const present = ranking.filter(r => players.has(r.id));
   const n = present.length;
   // Points: a game may give its own (r.pts); otherwise 1st gets n, 2nd n-1…
@@ -491,6 +508,7 @@ function finishGame(ranking) {
   $('#backBtn').classList.remove('hidden');
   pushScreens();
   if (XMAS) sfx.jingle(); else sfx.fanfare();
+  music.play();
   resultsTimer = setTimeout(toLobby, RESULTS_TIMEOUT);
 }
 
@@ -558,6 +576,8 @@ function resetNight() {
 }
 
 function toLobby() {
+  lobbyAt = Date.now();
+  music.play();
   $('#resetBtn').classList.add('hidden');
   clearTimeout(resultsTimer);
   mode = 'lobby';
@@ -798,6 +818,15 @@ $('#games').addEventListener('click', e => {
 });
 $('#backBtn').addEventListener('click', toLobby);
 $('#finalBtn').addEventListener('click', showFinal);
+function musicLabel() { $('#mus').textContent = music.on() ? '🎵 Música' : '🎵 Sin música'; $('#mus').classList.toggle('off', !music.on()); }
+$('#mus').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!audioReady()) { setSound(true); unlockAudio(); }
+  music.set(!music.on());
+  musicLabel();
+});
+musicLabel();
+music.play();
 $('#resetBtn').addEventListener('click', resetNight);
 $('#fs').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen?.();

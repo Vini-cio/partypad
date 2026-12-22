@@ -5,6 +5,7 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
+import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900;
 const R = 34;
@@ -130,11 +131,10 @@ export default {
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ox, oy);
-        g.fillStyle = '#9fd0ea';
-        g.fillRect(-20, -20, w + 40, h + 40);
         const head = 84;
         const s = Math.min((w - 40) / W, (h - head - 24) / H);
         const ax = (w - W * s) / 2, ay = head + (h - head - 24 - H * s) / 2;
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: W * s, h: H * s }, { mood: 'day' });
         g.save();
         g.translate(ax, ay);
         g.scale(s, s);

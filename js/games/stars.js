@@ -4,6 +4,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { XMAS } from '../theme.js';
+import { arenaBackdrop } from './art.js';
 
 const W = 1600; // arena size in world units
 const H = 900;
@@ -176,13 +177,11 @@ export default {
         const [ox, oy] = fx.offset();
         g.save();
         g.translate(ox, oy);
-        g.fillStyle = XMAS ? '#2a7a52' : '#4fb85c';
-        g.fillRect(-20, -20, w + 40, h + 40);
-
         const head = 84;
         const s = Math.min((w - 40) / W, (h - head - 24) / H);
         const ax = (w - W * s) / 2;
         const ay = head + (h - head - 24 - H * s) / 2;
+        arenaBackdrop(g, w, h, { x: ax, y: ay, w: W * s, h: H * s }, { mood: XMAS ? 'dusk' : 'day' });
 
         g.save();
         g.translate(ax, ay);
