@@ -5,6 +5,7 @@ import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { XMAS } from '../theme.js';
 import { arenaBackdrop } from './art.js';
+import { scaled } from './kit.js';
 
 const W = 1600; // arena size in world units
 const H = 900;
@@ -14,7 +15,7 @@ const SPEED = 430;
 const DASH_SPEED = 1150;
 const DASH_TIME = 0.22;
 const DASH_COOLDOWN = 1.2;
-const DURATION = 45;
+const DURATION_BASE = 45;
 const MAX_STARS = 7;
 const GOLD_EVERY = 11; // seconds between golden stars (worth 3)
 
@@ -29,6 +30,7 @@ export default {
   hint: 'Arrastra para moverte · 💨 embiste',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const blobs = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2;

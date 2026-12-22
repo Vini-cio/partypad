@@ -2,6 +2,7 @@
 // press its colour on the phone before anyone else. From round 6 the model hides after a moment.
 import { text, panel, roundRect, INK, shade } from './gfx.js';
 import { quickRounds } from './quick.js';
+import { scaled } from './kit.js';
 
 const BODY = ['#e8283b', '#1fa463', '#3fa7ff', '#b46bff', '#ff8c42', '#f2f2f2'];
 const STRIPE = ['#ffffff', '#ffd34d', '#1d1d2b', '#ff6fb5', '#2ecc71'];
@@ -10,7 +11,7 @@ const SLOTS = [
   { color: '#e8283b', label: 'A' }, { color: '#3fa7ff', label: 'B' },
   { color: '#ffcc00', label: 'C' }, { color: '#2ecc71', label: 'D' },
 ];
-const ROUNDS = 10;
+const ROUNDS_BASE = 10;
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
 
 function jumper(g, x, y, s, j) {
@@ -52,6 +53,7 @@ export default {
   snow: false,
 
   create(api) {
+    const ROUNDS = scaled(ROUNDS_BASE, 2);
     return quickRounds(api, {
       rounds: ROUNDS,
       icon: '🧶',

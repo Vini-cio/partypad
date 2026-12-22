@@ -5,9 +5,9 @@ import { text, badge, INK, roundRect } from './gfx.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, hurry } from './kit.js';
+import { scoreStrip, timer, hurry, scaled } from './kit.js';
 
-const DURATION = 60;
+const DURATION_BASE = 60;
 const BITE = 0.75, SCARE = 1.6;
 const CATCH = [
   { e: '🐟', name: 'Sardina', pts: 1, w: 42, reel: 0 },
@@ -36,6 +36,7 @@ export default {
   tapLabel: '🎣',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = api.players.map(p => ({ p, seed: p.seed, state: 'wait', timer: waitTime(), fish: null, taps: 0, score: 0, fishes: 0, best: null, show: null, showT: 0, gone: false }));
     const fx = new FX();
     const tick = { last: 99 };

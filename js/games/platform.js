@@ -5,13 +5,13 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, hurry } from './kit.js';
+import { scoreStrip, timer, hurry, scaled } from './kit.js';
 
 const H = 900;
 const R = 28;
 const GRAV = 2300, JUMP = -960, RUN = 420;
 const GOAL = 7200;
-const DURATION = 80;
+const DURATION_BASE = 80;
 
 function makeLevel() {
   const plats = [{ x: -400, y: 760, w: 1100 }];
@@ -43,6 +43,7 @@ export default {
   hint: 'Izquierda/derecha para correr · ⤴️ salta',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const plats = makeLevel();
     const stars = plats.filter(p => p.small).map(p => ({ x: p.x + p.w / 2, y: p.y - 50, taken: false }));
     const runners = api.players.map((p, i) => ({ p, x: 100 + i * 50, y: 760, vx: 0, vy: 0, ix: 0, ground: true, coyote: 0, jumpBuf: 0, safe: { x: 100, y: 760 }, dead: 0, done: null, best: 0, walk: 0, seed: p.seed, face: 1 }));

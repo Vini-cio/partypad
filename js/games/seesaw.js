@@ -6,13 +6,13 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, elimRanking } from './kit.js';
+import { scoreStrip, timer, elimRanking, scaled } from './kit.js';
 
 const HALF = 620;          // half plank length
 const R = 30;
 const RUN = 340, SLIDE = 900, JUMP = 0.6;
 const MAX_TILT = 0.42;
-const DURATION = 75;
+const DURATION_BASE = 75;
 
 export default {
   id: 'seesaw',
@@ -26,6 +26,7 @@ export default {
   hint: 'Izquierda/derecha para moverte · ⤴️ salta',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => ({ p, u: (i - (n - 1) / 2) * (n > 1 ? 900 / (n - 1) : 0) * 0.6, v: 0, ix: 0, jump: 0, out: false, outAt: 0, fall: 0, fx: 0, fy: 0, fvy: 0, seed: p.seed }));
     const gifts = []; // { u, v, y (height above plank), vy, landed, c }

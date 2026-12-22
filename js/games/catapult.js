@@ -5,11 +5,11 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, hurry } from './kit.js';
+import { scoreStrip, timer, hurry, scaled } from './kit.js';
 
 const W = 1600, GROUND = 820, GRAV = 900;
 const MIN_V = 380, MAX_V = 1150, CD = 1.1;
-const DURATION = 60;
+const DURATION_BASE = 60;
 
 export default {
   id: 'catapult',
@@ -24,6 +24,7 @@ export default {
   snow: false,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => ({ p, x: 90 + i * (420 / Math.max(1, n - 1 || 1)), y: GROUND, ang: -0.7, pow: 0.6, cd: 0, score: 0, hits: 0, seed: p.seed, fireT: 0 }));
     if (n === 1) ps[0].x = 250;

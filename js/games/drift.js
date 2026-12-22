@@ -5,7 +5,7 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900;
@@ -13,7 +13,7 @@ const CX = 800, CY = 450, L = 360, RAD = 270, HALF = 120; // straights half-leng
 const P = 4 * L + 2 * Math.PI * RAD;
 const LAPS = 4;
 const MAX = 560, TURBO = 860, TURN = 3.4;
-const DURATION = 90;
+const DURATION_BASE = 90;
 
 // Distance from the centre line and position along it (clockwise from the start of the top straight).
 function track(x, y) {
@@ -39,6 +39,7 @@ export default {
   hint: 'Izquierda/derecha para girar · 🔥 turbo',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const cars = api.players.map((p, i) => {
       const row = Math.floor(i / 2), lane = i % 2;
       return { p, x: CX - 40 - row * 90, y: CY - RAD + (lane ? 50 : -50), a: 0, v: 0, ix: 0, turbo: 0, cd: 0, prog: -(row * 90 + 40), lastS: 0, done: null, seed: p.seed, bump: 0 };

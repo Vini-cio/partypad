@@ -5,13 +5,13 @@ import { text, badge, INK, roundRect } from './gfx.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { fitWorld, timer, hurry, scoreStrip } from './kit.js';
+import { fitWorld, timer, hurry, scoreStrip, scaled } from './kit.js';
 
 const ROWS = 10;
 const W = 1600, H = 820;
 const X0 = 230, STEP = 118, LANE = [300, 520];
 const HOP = 0.3, FALL = 1.3;
-const DURATION = 75;
+const DURATION_BASE = 75;
 
 export default {
   id: 'bridge',
@@ -24,6 +24,7 @@ export default {
   snow: false,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const safe = Array.from({ length: ROWS }, () => (Math.random() < 0.5 ? 0 : 1));
     const broken = Array.from({ length: ROWS }, () => [false, false]);
     const ps = api.players.map((p, i) => ({ p, seed: p.seed, row: -1, side: i % 2, best: -1, hop: 0, from: null, to: null, fall: 0, falls: 0, done: false, doneAt: 0, place: 0, gone: false }));

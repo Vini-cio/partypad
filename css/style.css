@@ -132,6 +132,8 @@ button.ghost {
 #stage { position: fixed; inset: 0; }
 #canvas { width: 100%; height: 100%; display: block; }
 #backBtn { position: absolute; left: 24px; top: 20px; }
+/* during a game it goes small to the bottom-left corner, out of the way of the scoreboard */
+#backBtn.in-game { top: auto; bottom: 12px; left: 12px; font-size: 14px; padding: 5px 12px; opacity: .85; }
 #resetBtn { position: absolute; left: 24px; top: 76px; }
 .final-btn { background: #ffd34d; }
 .game .gctl .gp { color: #1f9d55; }
@@ -652,4 +654,80 @@ html.xmas body {
   position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 3;
   width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 22px; background: #fff;
   border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}
+
+/* ------------------------------------------------------------ TV: settings */
+.settings { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #0008; backdrop-filter: blur(3px); }
+.settings-card {
+  width: min(980px, 94vw); max-height: 90vh; overflow-y: auto; background: #fff; border: 5px solid var(--ink); border-radius: 28px;
+  box-shadow: 0 10px 0 var(--ink); padding: 22px 28px; animation: pop .3s;
+}
+.settings-card h2 { margin: 0 0 6px; font-size: 32px; }
+.settings-card h3 { margin: 16px 0 8px; font-size: 22px; }
+.settings-card h3 small { font-size: 15px; color: var(--soft); font-weight: 600; margin-left: 8px; }
+.settings-card h4 { grid-column: 1 / -1; margin: 10px 0 0; font-size: 17px; color: var(--soft); }
+.set-hint { margin: 0 0 8px; color: var(--soft); font-size: 15px; }
+.len-opts { display: flex; gap: 10px; flex-wrap: wrap; }
+.len-opts button, .off-list button {
+  font: inherit; font-weight: 700; cursor: pointer; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink); padding: 8px 16px; font-size: 18px;
+}
+.len-opts button.on { background: var(--accent); transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.off-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.off-list button { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 15px; padding: 6px 10px; border-left: 10px solid var(--c); }
+.off-list button span { font-size: 22px; }
+.off-list button.is-off { opacity: .45; filter: grayscale(1); text-decoration: line-through; box-shadow: 0 1px 0 var(--ink); transform: translateY(3px); }
+.set-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* ------------------------------------------------------------ phone: «¡Listo!» before each game */
+.ready-card {
+  display: flex; align-items: center; gap: 14px; width: min(520px, 100%); background: #fff; border: 4px solid var(--ink);
+  border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 14px 16px; text-align: left;
+}
+.ready-emoji { flex: none; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 20px; font-size: 44px; background: var(--me); border: 3px solid var(--ink); }
+.ready-info b { display: block; font-size: 22px; }
+.ready-info p { margin: 4px 0; font-size: 15px; color: var(--soft); font-weight: 600; line-height: 1.3; }
+.ready-info small { font-size: 14px; font-weight: 700; }
+.ready-side { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ready-btn {
+  min-width: 220px; padding: 20px 30px; font-size: 30px; font-weight: 700; border-radius: 24px; border: 5px solid var(--ink);
+  background: #2ecc71; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; box-shadow: 0 9px 0 var(--ink);
+}
+.ready-btn:active { transform: translateY(6px); box-shadow: 0 3px 0 var(--ink); }
+.ready-btn:disabled { background: #fff; color: var(--ink); -webkit-text-stroke: 0; transform: translateY(6px); box-shadow: 0 3px 0 var(--ink); }
+@container (orientation: landscape) and (max-height: 520px) {
+  .pad #ready { flex-direction: row; gap: 18px; }
+  .ready-card { flex: 1; max-width: 460px; }
+  .ready-info p { font-size: 14px; }
+}
+
+/* ------------------------------------------------------------ phone: your hat and extra */
+.look-btn {
+  font: inherit; font-weight: 700; font-size: 16px; padding: 10px 12px; border-radius: 14px; background: #fff7d6;
+  border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); color: var(--ink);
+}
+.mini-look {
+  position: absolute; top: max(10px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 56px); z-index: 3;
+  width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 22px; background: #fff; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}
+.look-panel { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: #0007; padding: 12px; overflow-y: auto; }
+.look-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(560px, 100%); background: #fff;
+  border: 4px solid var(--ink); border-radius: 24px; box-shadow: 0 8px 0 var(--ink); padding: 12px 14px;
+}
+.look-card canvas { width: 150px; height: 137px; }
+.look-picks { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.look-picks b { font-size: 16px; }
+.look-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.look-opts button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 4px;
+  border-radius: 12px; border: 3px solid var(--ink); background: #fff; color: var(--ink); box-shadow: 0 3px 0 var(--ink);
+}
+.look-opts button span { font-size: 24px; }
+.look-opts button.on { background: var(--accent); transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+@container (orientation: landscape) and (max-height: 520px) {
+  .look-card { flex-direction: row; width: min(720px, 100%); }
+  .look-card canvas { width: 130px; height: 119px; flex: none; }
+  .look-opts { grid-template-columns: repeat(6, 1fr); }
+  .look-opts button { font-size: 11px; }
 }

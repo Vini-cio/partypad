@@ -113,7 +113,15 @@ Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión
   Los juegos de enfrentarse (bolas de nieve, almohadas, sumo, fútbol, voleibol, hockey, petardos, bola gigante)
   piden al menos 2 jugadores. La opción **🎲 Sorpresa** elige un juego
   al azar, primero entre los que aún no se han jugado. Los juegos ya jugados salen marcados con ✓ en la tele y en el móvil.
-- **Cuenta atrás**: mientras la tele presenta el juego, cada móvil explica en qué consiste y qué mando usa.
+- **¡Listo!**: antes de cada juego la tele lo presenta y cada móvil explica en qué consiste y qué mando usa; cada uno
+  pulsa «✋ ¡Listo!» y la cuenta atrás empieza cuando están todos (o a los 20 s).
+- **⚙️ Ajustes** (en la tele, se guardan en ese navegador): juegos cortos (×0,6), normales o largos (×1,5), y quitar
+  los juegos que no queráis; los quitados no salen ni en la votación ni en Sorpresa.
+- **Sin cortes**: el móvil y la tele piden no apagar la pantalla. Si un móvil pierde la conexión (pantalla bloqueada,
+  cambio de app, recargar la página) vuelve a entrar solo y conserva color y puntos; tras 15 s fuera sale del juego en
+  curso y entra en el siguiente, y la tele le guarda el sitio 30 minutos (sale en gris con 💤).
+- **👒 Tu look**: al unirte (o desde el menú del móvil) eliges gorro (Papá Noel, cuernos de reno, elfo, lana, chistera
+  o ninguno) y complemento (bufanda, gafas de sol, nariz de reno, pajarita); se ve en todos los juegos.
 - **🏆 Podio final**: el botón de la tele (aparece tras el primer juego) muestra el podio con los puntos de toda la noche
   y los premios (más victorias, siempre en el podio, gran remontada, farolillo rojo). «Nueva partida» pone todo a cero.
 - **Desde el móvil**: el primer jugador de la sala tiene en la votación y en los resultados un botón para abrir el podio
@@ -188,7 +196,8 @@ Pantallas de móvil disponibles para `screenFor` y `api.sendTo`:
 Cada juego lleva `cat: 'social'` o `'accion'`, que es la sección en la que aparece en la tele y en el móvil. Los que son
 navideños de verdad se listan en `XMAS_GAMES` (`js/host.js`) y salen en la sección «🎄 Navideños»: la primera en temporada
 y la última el resto del año. `js/games/kit.js` tiene ayudas para los juegos de acción (encajar el mundo, marcador,
-temporizador y clasificación de los juegos de eliminación).
+temporizador y clasificación de los juegos de eliminación) y `scaled(n)`, que ajusta la duración o las rondas de un
+juego a los ⚙️ Ajustes: calcúlalo dentro de `create()`, p. ej. `const DURATION = scaled(DURATION_BASE, 10)`.
 Los juegos de «mira la tele y pulsa el botón correcto» (jersey, gorros, luces) comparten el flujo de rondas de
 `js/games/quick.js`: el juego solo define cómo es cada ronda y cómo se dibuja.
 Para los decorados de invierno usa `js/games/art.js`: cielo (`sky`), montañas, abetos nevados (`pine`), suelo de nieve,

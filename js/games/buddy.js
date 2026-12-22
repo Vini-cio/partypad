@@ -4,6 +4,20 @@ import { XMAS } from '../theme.js';
 
 export const STYLES = ['sprout', 'antenna', 'ears', 'horn', 'bow', 'tuft', 'propeller', 'bunny'];
 
+// What each player picked when joining: a hat and an extra. Kept by colour (one colour per player), so every
+// game shows them without passing anything new. A game that passes hat: null still gets the extra.
+export const HATS = [['santa', '🎅', 'Papá Noel'], ['reindeer', '🦌', 'Cuernos de reno'], ['elf', '🧝', 'Gorro de elfo'], ['beanie', '🧶', 'Gorro de lana'], ['tophat', '🎩', 'Chistera'], ['none', '✨', 'Sin gorro']];
+export const EXTRAS = [['none', '🚫', 'Nada'], ['scarf', '🧣', 'Bufanda'], ['glasses', '🕶️', 'Gafas de sol'], ['nose', '🔴', 'Nariz de reno'], ['bowtie', '🎀', 'Pajarita']];
+const looks = new Map();
+export function cleanLook(l) {
+  const hat = HATS.some(h => h[0] === l?.hat) ? l.hat : null;
+  const extra = EXTRAS.some(x => x[0] === l?.extra) ? l.extra : 'none';
+  return { hat, extra };
+}
+export function setLook(color, look) {
+  if (look) looks.set(color, cleanLook(look)); else looks.delete(color);
+}
+
 /**
  * Draws a buddy standing on (x, y), the point where its feet touch the ground.
  * o.t        time in seconds (blinking, propeller…)
@@ -16,11 +30,14 @@ export const STYLES = ['sprout', 'antenna', 'ears', 'horn', 'bow', 'tuft', 'prop
  * o.crown    draws a crown
  * o.tilt     rotation in radians
  * o.img      a loaded <img> with the player's photo: it replaces the face
- * o.hat      'santa' or null (defaults to a Santa hat at Christmas)
+ * o.hat      a hat id (see HATS) or null; by default the player's own pick, or a Santa hat at Christmas
  */
 export function drawBuddy(g, x, y, r, color, o = {}) {
   const { t = 0, lookX = 0, lookY = 0, sq = 1, lift = 0, walk = 0, mood = 'happy', alpha = 1, style = 0, seed = 0, crown = false, tilt = 0, shadow = true, img = null } = o;
-  const hat = o.hat === undefined ? (XMAS ? 'santa' : null) : o.hat;
+  const look = looks.get(color);
+  let hat = o.hat === undefined ? (look?.hat || (XMAS ? 'santa' : null)) : o.hat;
+  if (hat === 'none') hat = null;
+  const extra = look?.extra;
   const photo = img && img.complete && img.naturalWidth ? img : null;
   const acc = STYLES[((style % STYLES.length) + STYLES.length) % STYLES.length];
   g.save();
@@ -115,10 +132,12 @@ export function drawBuddy(g, x, y, r, color, o = {}) {
   g.ellipse(-r * 0.45, cy - r * 0.5, r * 0.2, r * 0.11, -0.7, 0, Math.PI * 2);
   g.fill();
 
-  // accessories on top (a Santa hat replaces them)
+  // accessories on top (a hat replaces them)
   if (hat === 'santa') drawSantaHat(g, r, top, t);
+  else if (hat) drawHat(g, hat, r, top, t);
   else drawTopAccessory(g, acc, r, top, color, t);
   if (photo) {
+    drawExtra(g, extra, r, cy, 0, cy - r * 0.05);
     if (crown) drawCrown(g, 0, top - (hat ? r * 0.55 : r * 0.05), r * 0.55, t);
     g.restore();
     return;
@@ -213,8 +232,75 @@ export function drawBuddy(g, x, y, r, color, o = {}) {
     g.stroke();
   }
 
+  drawExtra(g, extra, r, cy, fx, fy);
   if (crown) drawCrown(g, 0, top - (hat ? r * 0.55 : r * 0.05), r * 0.55, t);
   g.restore();
+}
+
+// outlined fill helper
+function inked(g, fill, w) { g.fillStyle = fill; g.fill(); g.lineWidth = w; g.strokeStyle = INK; g.stroke(); }
+
+function drawHat(g, hat, r, top, t) {
+  const w = r * 0.08;
+  if (hat === 'reindeer') {
+    for (const s of [-1, 1]) {
+      const path = () => {
+        g.beginPath();
+        g.moveTo(s * r * 0.32, top + r * 0.15);
+        g.quadraticCurveTo(s * r * 0.42, top - r * 0.35, s * r * 0.62, top - r * 0.72);
+        g.moveTo(s * r * 0.4, top - r * 0.22); g.lineTo(s * r * 0.72, top - r * 0.32);
+        g.moveTo(s * r * 0.5, top - r * 0.48); g.lineTo(s * r * 0.36, top - r * 0.7);
+      };
+      path(); g.lineWidth = r * 0.2; g.strokeStyle = INK; g.stroke();
+      path(); g.lineWidth = r * 0.1; g.strokeStyle = '#a0662f'; g.stroke();
+    }
+  } else if (hat === 'elf') {
+    const sway = Math.sin(t * 3) * r * 0.06;
+    g.beginPath();
+    g.moveTo(-r * 0.62, top + r * 0.3);
+    g.quadraticCurveTo(-r * 0.1, top - r * 0.5, r * 0.85 + sway, top - r * 0.62);
+    g.quadraticCurveTo(r * 0.4, top - r * 0.1, r * 0.62, top + r * 0.3);
+    g.closePath();
+    inked(g, '#2fa84f', w);
+    g.beginPath(); g.ellipse(0, top + r * 0.32, r * 0.7, r * 0.15, 0, 0, Math.PI * 2); inked(g, '#e8283b', w);
+    g.beginPath(); g.arc(r * 0.88 + sway, top - r * 0.6, r * 0.13, 0, Math.PI * 2); inked(g, '#ffd34d', w);
+  } else if (hat === 'beanie') {
+    g.beginPath(); g.ellipse(0, top + r * 0.22, r * 0.66, r * 0.62, 0, Math.PI, 0); g.closePath(); inked(g, '#3f7fe0', w);
+    g.lineWidth = r * 0.05; g.strokeStyle = 'rgba(255,255,255,.45)';
+    for (const x of [-0.3, 0, 0.3]) { g.beginPath(); g.moveTo(x * r, top + r * 0.15); g.lineTo(x * r * 0.8, top - r * 0.3); g.stroke(); }
+    g.beginPath(); g.ellipse(0, top + r * 0.26, r * 0.72, r * 0.17, 0, 0, Math.PI * 2); inked(g, '#fff', w);
+    g.beginPath(); g.arc(0, top - r * 0.46, r * 0.2, 0, Math.PI * 2); inked(g, '#fff', w);
+  } else if (hat === 'tophat') {
+    g.beginPath(); g.ellipse(0, top + r * 0.28, r * 0.72, r * 0.16, 0, 0, Math.PI * 2); inked(g, '#2b2b3a', w);
+    g.beginPath(); g.rect(-r * 0.42, top - r * 0.62, r * 0.84, r * 0.88); inked(g, '#2b2b3a', w);
+    g.beginPath(); g.rect(-r * 0.42, top + r * 0.02, r * 0.84, r * 0.18); inked(g, '#e8283b', w * 0.8);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-r * 0.32, top - r * 0.55, r * 0.12, r * 0.5);
+  }
+}
+
+// The extra goes on the face or the body; fx, fy = where the face is (it follows the eyes).
+function drawExtra(g, extra, r, cy, fx, fy) {
+  if (!extra || extra === 'none') return;
+  const w = r * 0.07;
+  if (extra === 'scarf') {
+    g.beginPath(); g.ellipse(0, cy + r * 0.52, r * 0.86, r * 0.2, 0, 0, Math.PI * 2); inked(g, '#e8283b', w);
+    g.fillStyle = '#fff';
+    for (const x of [-0.55, -0.15, 0.25, 0.62]) g.fillRect(x * r, cy + r * 0.4, r * 0.12, r * 0.24);
+    g.beginPath(); g.moveTo(r * 0.28, cy + r * 0.55); g.lineTo(r * 0.52, cy + r * 0.55); g.lineTo(r * 0.58, cy + r * 1.02); g.lineTo(r * 0.3, cy + r * 1.0); g.closePath(); inked(g, '#e8283b', w);
+  } else if (extra === 'glasses') {
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(fx + s * r * 0.32, fy - r * 0.1, r * 0.25, r * 0.21, 0, 0, Math.PI * 2); inked(g, 'rgba(25,25,40,.92)', w); }
+    g.beginPath(); g.moveTo(fx - r * 0.08, fy - r * 0.14); g.lineTo(fx + r * 0.08, fy - r * 0.14); g.lineWidth = w; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.55)';
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(fx + s * r * 0.32 - r * 0.08, fy - r * 0.17, r * 0.07, r * 0.04, -0.5, 0, Math.PI * 2); g.fill(); }
+  } else if (extra === 'nose') {
+    g.beginPath(); g.arc(fx, fy + r * 0.07, r * 0.17, 0, Math.PI * 2); inked(g, "#ff2a3a", w);
+    g.beginPath(); g.arc(fx - r * 0.04, fy + r * 0.03, r * 0.04, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  } else if (extra === 'bowtie') {
+    const y = cy + r * 0.66;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(-r * 0.4, y - r * 0.2); g.lineTo(-r * 0.4, y + r * 0.2); g.closePath(); inked(g, '#e8283b', w);
+    g.beginPath(); g.moveTo(0, y); g.lineTo(r * 0.4, y - r * 0.2); g.lineTo(r * 0.4, y + r * 0.2); g.closePath(); inked(g, '#e8283b', w);
+    g.beginPath(); g.arc(0, y, r * 0.08, 0, Math.PI * 2); inked(g, '#b81d2c', w);
+  }
 }
 
 function drawSantaHat(g, r, top, t) {

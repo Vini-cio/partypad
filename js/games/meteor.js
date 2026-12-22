@@ -5,14 +5,14 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry, elimRanking } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, elimRanking, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900;
 const R = 32;
 const SPEED = 420, DASH = 1100, DASH_T = 0.2, DASH_CD = 1.6;
 const WARN = 1.3;
-const DURATION = 70;
+const DURATION_BASE = 70;
 
 export default {
   id: 'meteor',
@@ -26,6 +26,7 @@ export default {
   hint: 'Muévete · 💨 esquiva',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2;

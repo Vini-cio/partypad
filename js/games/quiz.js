@@ -5,8 +5,9 @@ import { FX } from './fx.js';
 import { sfx } from '../audio.js';
 import { QUIZ } from './content.js';
 import { shuffle } from './words.js';
+import { scaled } from './kit.js';
 
-const QUESTIONS = 8;
+const QUESTIONS_BASE = 8;
 const ANSWER_TIME = 15;
 const REVEAL_TIME = 4;
 const PAD_COLORS = ['#e8283b', '#3fa7ff', '#ffcc00', '#2ecc71'];
@@ -22,6 +23,7 @@ export default {
   controls: 'custom',
 
   create(api) {
+    const QUESTIONS = scaled(QUESTIONS_BASE, 3);
     const ps = api.players.map(p => ({ p, score: 0, pick: null, at: 0, gain: 0, seed: p.seed, gone: false }));
     const qs = shuffle(QUIZ).slice(0, QUESTIONS).map(([q, ok, ...bad]) => {
       const opts = shuffle([ok, ...bad]);

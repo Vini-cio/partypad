@@ -6,12 +6,12 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry, readStick, steer } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, readStick, steer, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, CELL = 25;
 const GX = W / CELL, GY = H / CELL;
-const R = 26, SPEED = 330, DURATION = 70;
+const R = 26, SPEED = 330, DURATION_BASE = 70;
 const HOMES = [[8, 8], [56, 28], [56, 8], [8, 28], [32, 6], [32, 30], [20, 18], [44, 18]];
 
 export default {
@@ -26,6 +26,7 @@ export default {
   aLabel: '⚡',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const grid = new Uint8Array(GX * GY); // owner idx
     const trail = new Uint8Array(GX * GY); // owner idx of a trail cell
     const ps = api.players.map((p, i) => {

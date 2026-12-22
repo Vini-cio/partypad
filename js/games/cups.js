@@ -3,8 +3,9 @@
 import { text, INK, shade } from './gfx.js';
 import { quickRounds } from './quick.js';
 import { sfx } from '../audio.js';
+import { scaled } from './kit.js';
 
-const ROUNDS = 8;
+const ROUNDS_BASE = 8;
 const PAD_COLORS = ['#e8283b', '#3fa7ff', '#ffcc00', '#2ecc71'];
 const LIFT = 0.9, DROP = 0.5;
 
@@ -45,6 +46,7 @@ export default {
   snow: false,
 
   create(api) {
+    const ROUNDS = scaled(ROUNDS_BASE, 2);
     let n = 3, hats = [], gift = 0, swaps = [], swapDur = 0.5;
     const slotX = (i, w) => w / 2 + (i - (n - 1) / 2) * Math.min(260, w / (n + 0.6));
     return quickRounds(api, {

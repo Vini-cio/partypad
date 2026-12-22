@@ -3,6 +3,11 @@
 import { badge, INK } from './gfx.js';
 import { sfx } from '../audio.js';
 
+// How long the games last, set from the TV's settings: short 0.6, normal 1, long 1.5.
+// Each game scales its time (or its number of rounds) with it when it starts.
+export const prefs = { length: 1 };
+export const scaled = (n, min = 1) => Math.max(min, Math.round(n * prefs.length));
+
 // Scale and offset to draw a W×H world inside the screen below a header strip.
 export function fitWorld(w, h, W, H, head = 84, pad = 20) {
   const s = Math.min((w - pad * 2) / W, (h - head - pad) / H);

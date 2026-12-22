@@ -5,12 +5,12 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry, readStick, steer, separate } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, readStick, steer, separate, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, R = 34;
 const SPEED = 400, REACH = 95, SWING_CD = 0.5, STUN = 0.9;
-const DURATION = 50;
+const DURATION_BASE = 50;
 
 export default {
   id: 'pillow', minPlayers: 2,
@@ -24,6 +24,7 @@ export default {
   hint: 'Muévete · 🛏️ almohadazo',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2;

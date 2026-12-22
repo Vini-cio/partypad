@@ -6,11 +6,11 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { timer, makeTeams, teamRanking, TEAMS } from './kit.js';
+import { timer, makeTeams, teamRanking, TEAMS, scaled } from './kit.js';
 
 const W = 1600, GROUND = 800, NET_X = 800, NET_TOP = 560;
 const R = 32, BR = 26, RUN = 460, JUMP = -980, GRAV = 2400, BGRAV = 900;
-const TARGET = 7, DURATION = 100;
+const TARGET = 7, DURATION_BASE = 100;
 
 export default {
   id: 'volley', minPlayers: 2,
@@ -25,6 +25,7 @@ export default {
   snow: false,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = makeTeams(api.players.map(p => ({ p, x: 0, y: GROUND, vx: 0, vy: 0, ix: 0, ground: true, touches: 0, hitT: 0, seed: p.seed, team: 0 })));
     const score = [0, 0];
     const ball = { x: 400, y: 300, vx: 0, vy: 0, heat: 0, last: null, wait: 1 };

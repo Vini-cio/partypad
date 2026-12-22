@@ -5,11 +5,11 @@ import { sky, mountains, pine } from './art.js';
 import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { timer, hurry } from './kit.js';
+import { timer, hurry, scaled } from './kit.js';
 
 const GOAL = 50;
 const SLIP = 3;
-const DURATION = 60;
+const DURATION_BASE = 60;
 
 export default {
   id: 'waddle',
@@ -21,6 +21,7 @@ export default {
   controls: 'custom',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = api.players.map(p => ({ p, steps: 0, shown: 0, foot: -1, slip: 0, done: null, seed: p.seed, wob: 0 }));
     const fx = new FX();
     const tick = { last: 99 };

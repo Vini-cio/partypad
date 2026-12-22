@@ -6,6 +6,7 @@ import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { arenaBackdrop } from './art.js';
+import { scaled } from './kit.js';
 
 const W = 1600, H = 900;
 const R = 34;
@@ -14,7 +15,7 @@ const BALL_SPEED = 1100;
 const BALL_LIFE = 0.9;
 const RELOAD = 0.55;
 const STUN = 1.1;
-const DURATION = 50;
+const DURATION_BASE = 50;
 
 export default {
   id: 'snowball', minPlayers: 2,
@@ -29,6 +30,7 @@ export default {
   snow: true,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const kids = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.4;

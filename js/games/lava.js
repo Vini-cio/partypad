@@ -5,13 +5,13 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, hurry, elimRanking } from './kit.js';
+import { scoreStrip, timer, hurry, elimRanking, scaled } from './kit.js';
 
 const W = 1000;
 const MIN_ZOOM = 0.6; // how far the camera may pull back to keep everybody on screen
 const R = 24;
 const GRAV = 2100, JUMP = -1080, RUN = 430;
-const DURATION = 75;
+const DURATION_BASE = 75;
 
 export default {
   id: 'lava',
@@ -25,6 +25,7 @@ export default {
   hint: 'Izquierda/derecha para moverte · ⤴️ salta',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const plats = [{ x: 0, y: 0, w: W, floor: true }];
     let topY = 0;

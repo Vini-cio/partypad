@@ -5,12 +5,12 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, timer, hurry, readStick, steer, separate, makeTeams, teamRanking, TEAMS } from './kit.js';
+import { fitWorld, timer, hurry, readStick, steer, separate, makeTeams, teamRanking, TEAMS, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, R = 30, BR = 18;
 const GOAL = 260, SPEED = 380, KICK = 1150, KICK_CD = 0.45;
-const DURATION = 90;
+const DURATION_BASE = 90;
 
 export default {
   id: 'soccer', minPlayers: 2,
@@ -24,6 +24,7 @@ export default {
   hint: 'Muévete · 🦶 chuta',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = makeTeams(api.players.map(p => ({ p, x: 0, y: 0, vx: 0, vy: 0, ix: 0, iy: 0, dx: 1, dy: 0, cd: 0, kickT: 0, goals: 0, seed: p.seed, team: 0 })));
     const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, spin: 0, last: null };
     const score = [0, 0];

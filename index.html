@@ -27,6 +27,7 @@
         <button id="finalBtn" class="chip final-btn hidden">🏆 Podio final</button>
         <button id="snd" class="chip">🔇 Activar sonido</button>
         <button id="mus" class="chip">🎵 Música</button>
+        <button id="setBtn" class="chip">⚙️ Ajustes</button>
         <button id="fs" class="chip">⛶ Pantalla completa</button>
       </div>
     </header>
@@ -48,6 +49,18 @@
         <div id="games" class="games"></div>
       </section>
     </main>
+  </div>
+
+  <div id="settings" class="settings hidden">
+    <div class="settings-card">
+      <h2>⚙️ Ajustes</h2>
+      <h3>Duración de los juegos</h3>
+      <div id="lenOpts" class="len-opts"></div>
+      <h3>Juegos <small id="offCount"></small></h3>
+      <p class="set-hint">Toca un juego para quitarlo o volver a ponerlo: los quitados no salen en la votación ni en Sorpresa.</p>
+      <div id="offList" class="off-list"></div>
+      <div class="set-foot"><button id="allOn" class="chip">✅ Activar todos</button><button id="setClose" class="chip">✔ Listo</button></div>
+    </div>
   </div>
 
   <div id="stage" class="screen hidden">

@@ -5,13 +5,14 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX, Snow } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
+import { scaled } from './kit.js';
 
 const W = 1600;
 const H = 900;
 const GROUND = H - 90;
 const R = 46;
 const SPEED = 760;
-const DURATION = 40;
+const DURATION_BASE = 40;
 const GIFT_COLORS = ['#e8283b', '#2ecc71', '#3fa7ff', '#b46bff', '#ff8c42', '#ff6fb5'];
 
 export default {
@@ -26,6 +27,7 @@ export default {
   snow: false,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const buds = api.players.map((p, i) => ({
       p, x: ((i + 1) / (n + 1)) * W, vx: 0, ix: 0, lift: 0, vl: 0, sq: 1, dir: 1, walk: 0, stun: 0, score: 0, seed: p.seed,

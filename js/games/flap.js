@@ -4,7 +4,7 @@ import { text, roundRect, INK, shade } from './gfx.js';
 import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, hurry } from './kit.js';
+import { scoreStrip, timer, hurry, scaled } from './kit.js';
 
 const H = 900;
 const PX = 420;          // where the flyers sit on screen (world x)
@@ -12,7 +12,7 @@ const GRAV = 1900;
 const FLAP = -620;
 const GAP = 270;
 const R = 26;
-const DURATION = 50;
+const DURATION_BASE = 50;
 
 export default {
   id: 'flap',
@@ -25,6 +25,7 @@ export default {
   tapLabel: '🪽 ¡ALETEA!',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const birds = api.players.map((p, i) => ({ p, y: 380 + (i - (n - 1) / 2) * 30, vy: 0, dx: (i - (n - 1) / 2) * 18, stun: 0, safe: 0, score: 0, seed: p.seed, flapT: 0 }));
     const pipes = [];

@@ -5,12 +5,12 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry, readStick, steer } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, readStick, steer, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900;
 const R0 = 34, R_MAX = 150;
-const DURATION = 50;
+const DURATION_BASE = 50;
 
 export default {
   id: 'bigball', minPlayers: 2,
@@ -24,6 +24,7 @@ export default {
   hint: 'Rueda por la nieve · 💨 acelerón',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2;

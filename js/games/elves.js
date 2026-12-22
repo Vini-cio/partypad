@@ -6,9 +6,9 @@ import { FX } from './fx.js';
 import { sfx } from '../audio.js';
 import { sky, snowGround } from './art.js';
 import { lineup } from './scene.js';
-import { scoreStrip, timer, hurry } from './kit.js';
+import { scoreStrip, timer, hurry, scaled } from './kit.js';
 
-const DURATION = 45, MISS_WAIT = 0.6;
+const DURATION_BASE = 45, MISS_WAIT = 0.6;
 const ROW_COLORS = ['#e8283b', '#2ecc71', '#3fa7ff'];
 
 export default {
@@ -22,6 +22,7 @@ export default {
   snow: false,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = api.players.map(p => ({ p, seed: p.seed, score: 0, hits: 0, wait: 0, flash: 0, gone: false }));
     const holes = Array.from({ length: 9 }, () => null); // { kind, life, max, by }
     const fx = new FX();

@@ -4,12 +4,12 @@ import { text, INK } from './gfx.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, readStick, steer, elimRanking } from './kit.js';
+import { fitWorld, scoreStrip, timer, readStick, steer, elimRanking, scaled } from './kit.js';
 
 const W = 1600, H = 900, R = 36;
 const CX = 800, CY = 470;
 const SPEED = 340, DASH = 720, DASH_T = 0.18, DASH_CD = 1.3;
-const R0 = 400, R_MIN = 150, SHRINK_FROM = 12, DURATION = 75;
+const R0 = 400, R_MIN = 150, SHRINK_FROM = 12, DURATION_BASE = 75;
 
 export default {
   id: 'sumo', minPlayers: 2,
@@ -23,6 +23,7 @@ export default {
   hint: 'Muévete · 💥 embiste',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2;

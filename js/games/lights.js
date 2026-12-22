@@ -2,8 +2,9 @@
 // come in two colours and you only count one of them.
 import { text, star, INK } from './gfx.js';
 import { quickRounds } from './quick.js';
+import { scaled } from './kit.js';
 
-const ROUNDS = 10;
+const ROUNDS_BASE = 10;
 const PAD_COLORS = ['#e8283b', '#3fa7ff', '#ffcc00', '#2ecc71'];
 const BULB = [{ c: '#ff3b3b', name: 'ROJAS' }, { c: '#4fc3ff', name: 'AZULES' }, { c: '#ffd34d', name: 'AMARILLAS' }];
 
@@ -29,6 +30,7 @@ export default {
   snow: false,
 
   create(api) {
+    const ROUNDS = scaled(ROUNDS_BASE, 2);
     return quickRounds(api, {
       rounds: ROUNDS,
       icon: '💡',

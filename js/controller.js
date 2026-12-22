@@ -1,7 +1,7 @@
 // The phone: joins a room and works as a controller. It never runs game logic,
 // it only shows the screen the TV asks for and sends taps, moves, drawings and answers back.
 import { PREFIX, send, clamp } from './net.js';
-import { drawBuddy } from './games/buddy.js';
+import { drawBuddy, HATS, EXTRAS, cleanLook, setLook } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
 import { unlockAudio, sfx, setSound, soundOn } from './audio.js';
@@ -19,6 +19,8 @@ const pid = localStorage.getItem('pp-pid') || (() => {
 let peer = null;
 let conn = null;
 let attempt = 0;
+let joined = false, autoTries = 0; // once in a room, a dropped connection retries by itself
+const AUTO_TRIES = 8;
 let joinCode = '';
 let joinName = '';
 let photo = localStorage.getItem('pp-photo') || '';
@@ -223,12 +225,22 @@ $('#photoDel').addEventListener('click', () => {
 
 // ---------------------------------------------------------------- connection
 
+let retryTimer = null;
 function connect() {
+  clearTimeout(retryTimer);
   const my = ++attempt;
   const fail = text => {
     if (my !== attempt) return; // an old attempt failing late must not hide the current one
     attempt++;
     try { peer?.destroy(); } catch {}
+    // already playing in this room: try again by itself a few times (screen locked, wifi blip…)
+    if (joined && autoTries < AUTO_TRIES && !/No hay ninguna sala/.test(text)) {
+      autoTries++;
+      showMsg('🔄 Reconectando…', `Sala ${joinCode} · no pierdes tus puntos`);
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => { if (document.visibilityState === 'visible') connect(); }, Math.min(6000, 800 * autoTries));
+      return;
+    }
     showMsg('😕 ' + text, `Sala ${joinCode}`, true);
   };
 
@@ -241,7 +253,7 @@ function connect() {
     conn = peer.connect(PREFIX + joinCode, { reliable: true, serialization: 'json' });
     conn.on('open', () => {
       clearTimeout(timeout);
-      send(conn, { t: 'join', pid, name: joinName, noPhoto: !photo });
+      send(conn, { t: 'join', pid, name: joinName, noPhoto: !photo, look: myLook });
     });
     conn.on('data', onData);
     conn.on('close', () => fail('Se perdió la conexión con la tele.'));
@@ -257,9 +269,13 @@ function onData(msg) {
   if (!msg || typeof msg !== 'object') return;
   switch (msg.t) {
     case 'welcome':
+      joined = true;
+      autoTries = 0;
+      sessionStorage.setItem('pp-room', msg.code || joinCode);
       sendPhoto();
       document.documentElement.style.setProperty('--me', msg.color);
       me = { color: msg.color, style: msg.style || 0, seed: msg.seed || 0, img: photoImage() };
+      setLook(me.color, myLook);
       $('#meName').textContent = msg.name;
       history.replaceState(null, '', `?c=${msg.code}${params.get('navidad') ? `&navidad=${params.get('navidad')}` : ''}`);
       break;
@@ -298,7 +314,7 @@ function hud(on, game = '') {
 function screenSound(m, prev) {
   const controls = ['tap', 'stick', 'pads', 'draw'];
   if (controls.includes(m.screen) && !controls.includes(prev)) { sfx.go(); buzz(60); }
-  else if (['vote', 'card', 'guess'].includes(m.screen) && m.screen !== prev) { sfx.ping(); buzz(80); }
+  else if (['vote', 'card', 'guess', 'ready'].includes(m.screen) && m.screen !== prev) { sfx.ping(); buzz(80); }
   else if (m.screen === 'results' && prev !== 'results' && !m.final) {
     if (m.rank === 1) sfx.fanfare(); else if (m.rank) sfx.finish();
     buzz(m.rank === 1 ? 300 : 80);
@@ -343,6 +359,16 @@ function render(m) {
       break;
     case 'msg':
       showMsg(m.text, m.sub || '');
+      break;
+    case 'ready':
+      $('#readyEmoji').textContent = m.emoji || '🎮';
+      $('#readyName').textContent = m.name || '';
+      $('#readyDesc').textContent = m.desc || '';
+      $('#readyHow').textContent = m.how || '';
+      $('#readyBtn').disabled = !!m.done;
+      $('#readyBtn').textContent = m.done ? '✅ ¡Listo!' : '✋ ¡Listo!';
+      $('#readyCount').textContent = `${m.n || 0}/${m.of || 0} listos${m.done ? ' · esperando a los demás' : ''}`;
+      view('ready');
       break;
     case 'tap':
       $('#tapLabel').textContent = m.label || '¡TOCA!';
@@ -471,10 +497,45 @@ $('#joinForm').addEventListener('submit', e => {
   connect();
 });
 
-$('#retry').addEventListener('click', connect);
-$('#change').addEventListener('click', () => view('join'));
+$('#retry').addEventListener('click', () => { autoTries = 0; connect(); });
+$('#change').addEventListener('click', () => { joined = false; sessionStorage.removeItem('pp-room'); view('join'); });
+
+// ---------------------------------------------------------------- your look: a hat and an extra
+const PREVIEW_COLOR = '#ff5a5f'; // before joining the TV has not given a colour yet
+let myLook = cleanLook({ hat: localStorage.getItem('pp-hat') || (XMAS ? 'santa' : 'none'), extra: localStorage.getItem('pp-extra') || 'none' });
+setLook(PREVIEW_COLOR, myLook);
+function renderLook() {
+  $('#hatPick').innerHTML = HATS.map(([id, icon, name]) => `<button data-hat="${id}" class="${myLook.hat === id ? 'on' : ''}"><span>${icon}</span>${name}</button>`).join('');
+  $('#extraPick').innerHTML = EXTRAS.map(([id, icon, name]) => `<button data-extra="${id}" class="${myLook.extra === id ? 'on' : ''}"><span>${icon}</span>${name}</button>`).join('');
+  $('#lookJoinIcons').textContent = `${HATS.find(h => h[0] === myLook.hat)?.[1] || ''}${myLook.extra !== 'none' ? EXTRAS.find(x => x[0] === myLook.extra)?.[1] : ''}`;
+}
+renderLook();
+const openLook = () => { renderLook(); $('#lookPanel').classList.remove('hidden'); };
+$('#lookJoin').addEventListener('click', openLook);
+$('#lookLobby').addEventListener('click', openLook);
+$('#lookDone').addEventListener('click', () => $('#lookPanel').classList.add('hidden'));
+$('#lookPanel').addEventListener('click', e => {
+  const b = e.target.closest('[data-hat],[data-extra]');
+  if (!b) return;
+  if (b.dataset.hat) myLook.hat = b.dataset.hat; else myLook.extra = b.dataset.extra;
+  localStorage.setItem('pp-hat', myLook.hat);
+  localStorage.setItem('pp-extra', myLook.extra);
+  setLook(PREVIEW_COLOR, myLook);
+  if (me) setLook(me.color, myLook);
+  if (joined && conn?.open) send(conn, { t: 'look', look: myLook });
+  buzz(15); sfx.click();
+  renderLook();
+});
 
 // ---------------------------------------------------------------- lobby / results buttons
+
+$('#readyBtn').addEventListener('click', () => {
+  if ($('#readyBtn').disabled) return;
+  $('#readyBtn').disabled = true;
+  $('#readyBtn').textContent = '✅ ¡Listo!';
+  buzz(30); sfx.click();
+  send(conn, { t: 'ready' });
+});
 
 const sndLabel = () => { $('#phoneSnd').textContent = soundOn() ? '🔊' : '🔇'; };
 sndLabel();
@@ -781,6 +842,11 @@ function animate(now) {
   const t = now / 1000;
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+  if (!$('#lookPanel').classList.contains('hidden')) {
+    const lc = $('#lookPrev'), lg = lc.getContext('2d');
+    lg.clearRect(0, 0, lc.width, lc.height);
+    drawBuddy(lg, 120, 205, 66, me?.color || PREVIEW_COLOR, { t, seed: me?.seed || 0, style: me?.style || 0, img: me?.img || null, mood: 'win', lift: Math.max(0, Math.sin(t * 4)) ** 4 * 18 });
+  }
   const c = document.querySelector('.view:not(.hidden) .me-buddy');
   if (c) {
     const g = c.getContext('2d');
@@ -818,11 +884,21 @@ async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && wakeLock?.released !== false && joinCode) keepAwake();
+  if (document.visibilityState !== 'visible') return;
+  if (wakeLock?.released !== false && joinCode) keepAwake();
+  // back from a locked screen or another app with the connection gone: reconnect straight away
+  if (joined && !conn?.open) { autoTries = 0; connect(); }
 });
 
 // No long-press menu while playing.
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 if (typeof Peer === 'undefined') $('#joinErr').textContent = 'No se pudo cargar PeerJS (¿sin internet?).';
-else if (params.get('c') && localStorage.getItem('pp-name')) $('#nameIn').focus();
+// reloaded while in a room (same tab): straight back in, with the same player
+else if (params.get('c') && sessionStorage.getItem('pp-room') === params.get('c').toUpperCase() && localStorage.getItem('pp-name')) {
+  joinCode = params.get('c').toUpperCase();
+  joinName = localStorage.getItem('pp-name').slice(0, 14);
+  joined = true;
+  keepAwake();
+  connect();
+} else if (params.get('c') && localStorage.getItem('pp-name')) $('#nameIn').focus();

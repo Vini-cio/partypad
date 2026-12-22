@@ -4,10 +4,10 @@ import { text, roundRect, panel, INK, shade } from './gfx.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { scoreStrip, timer, hurry } from './kit.js';
+import { scoreStrip, timer, hurry, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
-const DURATION = 45;
+const DURATION_BASE = 45;
 const FLIGHT = 0.8;
 
 export default {
@@ -21,6 +21,7 @@ export default {
   tapLabel: '🏀 ¡TIRA!',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = api.players.map((p, i) => ({ p, score: 0, made: 0, phase: Math.random() * 6, shot: null, hoop: 0.5, hoopV: 0, streak: 0, msg: '', msgT: 0, seed: p.seed }));
     const fx = new FX();
     const tick = { last: 99 };

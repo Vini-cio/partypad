@@ -6,14 +6,14 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { readStick, scoreStrip, timer, hurry } from './kit.js';
+import { readStick, scoreStrip, timer, hurry, scaled } from './kit.js';
 
 const W = 1600;
 const START = 150, END = 1430;
 const SPEED = 430, GRIP = 4.5;
 const PUSH = 0.0032, DAMP = 2.6;
 const MAX_STACK = 4;
-const DURATION = 60;
+const DURATION_BASE = 60;
 const SETTLE_CD = 2.5;
 const ZONE = 50, SLOW = 140, CRASH = 230;
 
@@ -29,6 +29,7 @@ export default {
   hint: 'Avanza suave y frena junto a Papá Noel · ⚖️ endereza',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = api.players.map(p => ({ p, seed: p.seed, x: START, v: 0, o: 0, ov: 0, ix: 0, iy: 0, stack: 1, score: 0, trips: 0, spills: 0, back: 0, cd: 0, walk: 0, gone: false, mood: 'happy', moodT: 0 }));
     const fx = new FX();
     const tick = { last: 99 };

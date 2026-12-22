@@ -6,11 +6,11 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, readStick, steer, separate, scoreStrip, timer, hurry } from './kit.js';
+import { fitWorld, readStick, steer, separate, scoreStrip, timer, hurry, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, R = 34;
-const DURATION = 60;
+const DURATION_BASE = 60;
 const HUMAN = 360, GHOST = 400, DASH = 900, DASH_T = 0.2;
 const DASH_CD = { human: 3.5, ghost: 2 };
 const FREEZE = 1.2, IMMUNE = 2;
@@ -49,6 +49,7 @@ export default {
   hint: 'Corre · 💨 acelerón',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => {
       const a = (i / n) * Math.PI * 2;

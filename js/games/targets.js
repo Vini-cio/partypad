@@ -5,11 +5,11 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, scaled } from './kit.js';
 
 const W = 1600, H = 900;
 const AIM_SPEED = 950, SHOT_CD = 0.28;
-const DURATION = 45;
+const DURATION_BASE = 45;
 
 export default {
   id: 'targets',
@@ -23,6 +23,7 @@ export default {
   hint: 'Mueve la mirilla · 🎯 dispara',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => ({ p, x: W * (i + 1) / (n + 1), y: H * 0.6, ix: 0, iy: 0, cd: 0, score: 0, hits: 0, flash: 0, seed: p.seed }));
     const targets = [];

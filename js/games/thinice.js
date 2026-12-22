@@ -5,7 +5,7 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, readStick, steer, separate, elimRanking } from './kit.js';
+import { fitWorld, scoreStrip, timer, readStick, steer, separate, elimRanking, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const COLS = 16, ROWS = 9, C = 100;
@@ -13,7 +13,7 @@ const W = COLS * C, H = ROWS * C;
 const R = 30, SPEED = 360, HOP = 0.5, HOP_CD = 0.9;
 const CRACK_TIME = 0.8; // seconds of standing per crack level
 const GRACE = 3;        // no cracking at the very start
-const DURATION = 90;
+const DURATION_BASE = 90;
 
 export default {
   id: 'thinice',
@@ -27,6 +27,7 @@ export default {
   hint: 'No te quedes quieto · ⤴️ salta agujeros',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ice = Array.from({ length: COLS * ROWS }, () => ({ crack: 0, hole: false, holeT: 0 }));
     const ps = api.players.map((p, i) => {

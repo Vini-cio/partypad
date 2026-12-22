@@ -37,6 +37,7 @@
           <button type="button" id="photoDel" class="link hidden">Quitar foto</button>
         </div>
       </div>
+      <button type="button" id="lookJoin" class="look-btn">👒 Tu gorro y complemento <span id="lookJoinIcons"></span></button>
       <button type="submit" class="primary">¡A jugar!</button>
     </form>
     <p id="joinErr" class="err"></p>
@@ -52,13 +53,36 @@
     </div>
   </div>
 
+  <div id="ready" class="view hidden">
+    <div class="ready-card">
+      <span id="readyEmoji" class="ready-emoji"></span>
+      <div class="ready-info"><b id="readyName"></b><p id="readyDesc"></p><small id="readyHow"></small></div>
+    </div>
+    <div class="ready-side">
+      <button id="readyBtn" class="ready-btn">✋ ¡Listo!</button>
+      <div id="readyCount" class="sub"></div>
+    </div>
+  </div>
+
   <div id="lobby" class="view hidden">
     <canvas class="me-buddy" width="240" height="220"></canvas>
     <div class="me"><b id="meName"></b></div>
     <p id="lobbyText" class="sub"></p>
     <button id="lobbyFinal" class="mini-final hidden">🏆 Podio final</button>
     <button id="phoneSnd" class="mini-snd" aria-label="Sonido del móvil">🔊</button>
+    <button id="lookLobby" class="mini-look" aria-label="Cambiar tu gorro y complemento">👒</button>
     <div id="gamePick" class="stack"></div>
+  </div>
+
+  <div id="lookPanel" class="look-panel hidden">
+    <div class="look-card">
+      <canvas id="lookPrev" width="240" height="220"></canvas>
+      <div class="look-picks">
+        <b>Gorro</b><div id="hatPick" class="look-opts"></div>
+        <b>Complemento</b><div id="extraPick" class="look-opts"></div>
+        <button type="button" id="lookDone" class="primary">✔ Listo</button>
+      </div>
+    </div>
   </div>
 
   <div id="hud" class="hud hidden"><span id="hudFace" class="hud-face"></span><span id="hudName" class="hud-name"></span><span id="hudGame" class="hud-game"></span></div>

@@ -6,9 +6,9 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
 import { winterScene, drawSnowman } from './art.js';
-import { TEAMS, makeTeams, teamRanking, timer, hurry } from './kit.js';
+import { TEAMS, makeTeams, teamRanking, timer, hurry, scaled } from './kit.js';
 
-const DURATION = 30, STEP = 0.024, START = 2.5;
+const DURATION_BASE = 30, STEP = 0.024, START = 2.5;
 
 export default {
   id: 'tug',
@@ -21,6 +21,7 @@ export default {
   tapLabel: '💪 ¡TIRA!',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const ps = api.players.map(p => ({ p, seed: p.seed, team: 0, taps: 0, gone: false, pullT: 0 }));
     const solo = ps.length === 1;
     if (!solo) makeTeams(ps);

@@ -4,7 +4,7 @@ import { text, roundRect, star, INK, shade } from './gfx.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, elimRanking } from './kit.js';
+import { fitWorld, scoreStrip, timer, elimRanking, scaled } from './kit.js';
 import { clamp } from '../net.js';
 import { arenaBackdrop } from './art.js';
 
@@ -12,7 +12,7 @@ const COLS = 15, ROWS = 9, C = 100;
 const W = COLS * C, H = ROWS * C;
 const SPEED = 3.6; // cells per second
 const FUSE = 2.2, FLAME = 0.5;
-const DURATION = 150;
+const DURATION_BASE = 150;
 const SPAWNS = [[0, 0], [14, 8], [14, 0], [0, 8], [7, 0], [7, 8], [0, 4], [14, 4]];
 
 export default {
@@ -27,6 +27,7 @@ export default {
   hint: 'Muévete por el laberinto · 🧨 petardo',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     // 0 empty, 1 pillar, 2 box
     const grid = Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => (x % 2 === 1 && y % 2 === 1 ? 1 : Math.random() < 0.6 ? 2 : 0)));
     const extras = new Map(); // "x,y" -> 'fire' | 'bomb' | 'speed'

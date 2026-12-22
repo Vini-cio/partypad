@@ -6,12 +6,12 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { timer, elimRanking } from './kit.js';
+import { timer, elimRanking, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const CX = 800, CY = 470, RAD = 400;
 const PR = 18, PADDLE = 85, LIVES = 3;
-const DURATION = 120;
+const DURATION_BASE = 120;
 
 export default {
   id: 'hockey', minPlayers: 2,
@@ -25,6 +25,7 @@ export default {
   hint: 'Muévete a lo largo de tu lado · 💥 golpe fuerte',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const np = api.players.length;
     const sides = Math.max(np >= 3 ? np : 4, 3);
     const verts = Array.from({ length: sides }, (_, i) => {

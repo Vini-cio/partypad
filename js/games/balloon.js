@@ -5,9 +5,9 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
 import { winterScene } from './art.js';
-import { scoreStrip, timer } from './kit.js';
+import { scoreStrip, timer, scaled } from './kit.js';
 
-const ROUNDS = 3, ROUND_TIME = 16, PAUSE = 3;
+const ROUNDS_BASE = 3, ROUND_TIME = 16, PAUSE = 3;
 const PUMP_CD = 0.12;
 
 export default {
@@ -21,6 +21,7 @@ export default {
   snow: false,
 
   create(api) {
+    const ROUNDS = scaled(ROUNDS_BASE, 2);
     const ps = api.players.map(p => ({ p, seed: p.seed, size: 0, limit: 0, state: 'pump', score: 0, best: 0, pops: 0, cd: 0, shake: 0, gone: false }));
     const fx = new FX();
     let round = 0, t = 0, total = 0, phase = 'play', ended = false;

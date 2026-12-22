@@ -5,12 +5,12 @@ import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, scoreStrip, timer, hurry, readStick, steer, separate } from './kit.js';
+import { fitWorld, scoreStrip, timer, hurry, readStick, steer, separate, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const W = 1600, H = 900, CELL = 20;
 const GX = W / CELL, GY = H / CELL;
-const R = 32, SPEED = 380, BOMB_CD = 2.5, DURATION = 50;
+const R = 32, SPEED = 380, BOMB_CD = 2.5, DURATION_BASE = 50;
 
 export default {
   id: 'paint',
@@ -25,6 +25,7 @@ export default {
   snow: false,
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const ps = api.players.map((p, i) => {
       const a = (i / Math.max(1, n)) * Math.PI * 2;

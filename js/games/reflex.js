@@ -2,8 +2,9 @@ import { text, badge, panel, sunburst, ease, clamp01, INK } from './gfx.js';
 import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { sfx } from '../audio.js';
+import { scaled } from './kit.js';
 
-const ROUNDS = 5;
+const ROUNDS_BASE = 5;
 // Fake-outs that start like "¡TOCA!": tapping on them counts as too early.
 const FAKES = ['¡TOMATE!', '¡TORTUGA!', '¡TOSTADA!', '¡TOBOGÁN!', '¡TOPO!'];
 
@@ -17,6 +18,7 @@ export default {
   tapLabel: '¡YA!',
 
   create(api) {
+    const ROUNDS = scaled(ROUNDS_BASE, 2);
     const st = api.players.map(p => ({ p, wins: 0, times: [], foul: false, rt: null, lift: 0, vl: 0, sq: 1, seed: p.seed }));
     const fx = new FX();
     const winners = []; // colour of each round's winner (or null)

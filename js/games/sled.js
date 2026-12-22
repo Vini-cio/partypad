@@ -5,10 +5,11 @@ import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
+import { scaled } from './kit.js';
 
 const W = 1600;
 const R = 30;
-const DURATION = 45;
+const DURATION_BASE = 45;
 const STEER = 900;
 const JUMP_TIME = 0.75;
 const CRASH = 1.2;
@@ -25,6 +26,7 @@ export default {
   hint: 'Izquierda/derecha para girar · ⤴️ salta',
 
   create(api) {
+    const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
     const sleds = api.players.map((p, i) => ({ p, x: W / 2 + (i - (n - 1) / 2) * 130, vx: 0, ix: 0, jump: 0, crash: 0, score: 0, seed: p.seed, wob: 0 }));
     const things = []; // {x, y, kind: tree|rock|gift|gold, taken}

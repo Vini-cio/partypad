@@ -2,7 +2,7 @@
 // Phones only send inputs; all game state lives here.
 import { PREFIX, MAX_PLAYERS, COLORS, randomCode, send } from './net.js';
 import { unlockAudio, audioReady, soundOn, setSound, sfx, music } from './audio.js';
-import { drawBuddy } from './games/buddy.js';
+import { drawBuddy, cleanLook, setLook } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
 import { text, panel, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
@@ -60,8 +60,9 @@ import clock from './games/clock.js';
 import tug from './games/tug.js';
 import doors from './games/doors.js';
 import elves from './games/elves.js';
+import { prefs } from './games/kit.js';
 
-const GAMES = [
+const ALL_GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
   gifts, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
   flap, drift, platform, waddle, lava, meteor, rope,
@@ -72,10 +73,25 @@ const GAMES = [
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
 const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
-for (const g of GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
+for (const g of ALL_GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
 const XMAS_CAT = ['navidad', '🎄 Navideños'];
 const CATS = [...(XMAS ? [XMAS_CAT] : []), ['fiesta', '🎉 Fiesta de minijuegos'], ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
 const COUNTDOWN = 3;
+const READY_MAX = 20; // seconds the TV waits for everybody to press «¡Listo!» before the countdown
+
+// TV settings, kept in this browser: how long the games last and which games are switched off.
+const LENGTHS = [['short', '⚡ Cortos', 0.6], ['normal', '⏱️ Normales', 1], ['long', '🐢 Largos', 1.5]];
+let lengthKey = localStorage.getItem('pp-len') || 'normal';
+const off = new Set((() => { try { return JSON.parse(localStorage.getItem('pp-off') || '[]'); } catch { return []; } })());
+let GAMES = [];
+function applySettings() {
+  if (off.size >= ALL_GAMES.length) off.clear(); // never switch everything off
+  GAMES = ALL_GAMES.filter(g => !off.has(g.id));
+  prefs.length = (LENGTHS.find(l => l[0] === lengthKey) || LENGTHS[1])[2];
+  localStorage.setItem('pp-len', lengthKey);
+  localStorage.setItem('pp-off', JSON.stringify([...off]));
+}
+applySettings();
 const RESULTS_TIMEOUT = 25000;
 // After a game nobody can leave the results before this, so a player still mashing the button
 // does not skip the winner by accident; votes right after the lobby opens are ignored too.
@@ -85,7 +101,8 @@ const VOTE_TIME = 20000; // from the first vote
 const ALL_VOTED_TIME = 3000; // once everybody has voted
 const ROULETTE_TIME = 4600; // the draw on the TV: spinning, then the winner
 const REEL_STEPS = 22; // games the reel goes through before it stops
-const GRACE = 15000; // a phone that drops (reload, wifi blip) keeps its place this long
+const GRACE = 15000; // a phone that drops (reload, wifi blip) keeps its place in the running game this long
+const KEEP = 30 * 60000; // …and its colour and points in the room this long, to come back later
 
 const $ = s => document.querySelector(s);
 const players = new Map(); // pid → { pid, name, color, style, seed, conn, score, joinedAt, gone }
@@ -192,14 +209,20 @@ function join(conn, msg) {
   let p = players.get(pid);
   if (p) {
     // Same phone coming back (reload, lost wifi): keep its colour and score.
-    clearTimeout(p.gone);
-    p.gone = null;
+    clearTimeout(p.gone); clearTimeout(p.drop);
+    p.gone = p.drop = null;
     if (p.conn && p.conn !== conn) try { p.conn.close(); } catch {}
     p.conn = conn;
     p.name = name;
+    if (msg.look) { p.look = cleanLook(msg.look); setLook(p.color, p.look); }
     if ('photo' in msg) setPhoto(p, msg.photo);
     else if (msg.noPhoto) setPhoto(p, null);
   } else {
+    // full: make room by forgetting whoever has been away the longest
+    if (players.size >= MAX_PLAYERS) {
+      const away = [...players.values()].filter(q => !q.conn).sort((a, b) => a.offAt - b.offAt)[0];
+      if (away) remove(away.pid);
+    }
     if (players.size >= MAX_PLAYERS) {
       send(conn, { t: 'full' });
       setTimeout(() => conn.close(), 500);
@@ -209,6 +232,8 @@ function join(conn, msg) {
     const color = COLORS.find(c => !used.has(c)) || COLORS[0];
     p = { pid, name, color, style: COLORS.indexOf(color), seed: seedOf(pid), conn, score: 0, joinedAt: Date.now() };
     if ('photo' in msg) setPhoto(p, msg.photo);
+    p.look = cleanLook(msg.look);
+    setLook(color, p.look);
     players.set(pid, p);
     sfx.join();
   }
@@ -237,15 +262,28 @@ function leave(pid) {
   const p = players.get(pid);
   if (!p) return;
   p.conn = null;
-  clearTimeout(p.gone);
-  p.gone = setTimeout(() => remove(pid), GRACE);
+  p.offAt = Date.now();
+  clearTimeout(p.gone); clearTimeout(p.drop);
+  p.drop = setTimeout(() => dropFromGame(pid), GRACE);
+  p.gone = setTimeout(() => remove(pid), KEEP);
   votes.delete(pid);
   checkVotes();
   renderLobby();
   if (mode !== 'game') pushScreens();
 }
 
+// Away too long for the running game: it goes on without them (they play the next one when back).
+function dropFromGame(pid) {
+  if (mode !== 'game' || !current?.ids?.has(pid)) return;
+  current.ids.delete(pid);
+  current.ready?.delete(pid);
+  current.inst.leave?.(pid);
+  if (current.ids.size === 0) toLobby();
+}
+
 function remove(pid) {
+  const gone = players.get(pid);
+  if (gone) { clearTimeout(gone.gone); clearTimeout(gone.drop); setLook(gone.color, null); }
   players.delete(pid);
   votes.delete(pid);
   checkVotes();
@@ -282,10 +320,15 @@ function photoPart(p, msg) {
 function onMessage(p, msg) {
   if (msg.t === 'photo') photoPart(p, msg);
   else if (msg.t === 'vote') castVote(p, msg.game);
+  else if (msg.t === 'look') { p.look = cleanLook(msg.look); setLook(p.color, p.look); renderLobby(); }
   else if (msg.t === 'menu' && mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN) toLobby();
   else if (msg.t === 'menu' && mode === 'final') toLobby();
   else if (msg.t === 'final' && p === leader() && (mode === 'lobby' || (mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN))) showFinal();
-  else if (msg.t === 'in' && mode === 'game' && current.phase === 'play' && current.ids.has(p.pid)) {
+  else if (msg.t === 'ready' && mode === 'game' && current.phase === 'ready' && current.ids.has(p.pid) && !current.ready.has(p.pid)) {
+    current.ready.add(p.pid);
+    sfx.vote();
+    pushScreens();
+  } else if (msg.t === 'in' && mode === 'game' && current.phase === 'play' && current.ids.has(p.pid)) {
     current.inst.input(p.pid, msg);
   }
 }
@@ -461,6 +504,12 @@ function screenFor(p) {
   }
   if (mode === 'game') {
     if (!current.ids.has(p.pid)) return { t: 'screen', screen: 'msg', text: 'Partida en curso', sub: 'Entrarás en la siguiente 🙌' };
+    if (current.phase === 'ready') {
+      const d = current.def;
+      const how = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' }[d.controls] || '';
+      const here = [...current.ids].filter(id => players.get(id)?.conn);
+      return { t: 'screen', screen: 'ready', emoji: d.emoji, name: d.name, desc: d.desc, how, done: current.ready.has(p.pid), n: here.filter(id => current.ready.has(id)).length, of: here.length };
+    }
     if (current.phase === 'countdown') {
       const d = current.def;
       const how = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' }[d.controls] || '';
@@ -503,7 +552,7 @@ function startGame(id) {
   voteDeadline = 0;
   deciding = null;
   const list = on.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed, img: p.img }));
-  current = { def, phase: 'countdown', t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
+  current = { def, phase: 'ready', readyT: READY_MAX, ready: new Set(), t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
     players: list,
     sendTo: (pid, msg) => send(players.get(pid)?.conn, msg && msg.t === 'screen' ? { game: `${def.emoji} ${def.name}`, ...msg } : msg),
@@ -513,6 +562,7 @@ function startGame(id) {
   music.stop();
   $('#backBtn').textContent = '🏠 Salir al menú';
   $('#backBtn').classList.remove('hidden');
+  $('#backBtn').classList.add('in-game');
   show('stage');
   resize();
   pushScreens();
@@ -542,6 +592,7 @@ function finishGame(ranking) {
   recordStats(current.results);
   current.scene = createResults({ def: current.def, results: current.results, players });
   mode = 'results';
+  $('#backBtn').classList.remove('in-game');
   $('#backBtn').textContent = '↩ Volver al menú';
   $('#backBtn').classList.remove('hidden');
   pushScreens();
@@ -602,7 +653,7 @@ function showFinal() {
   show('stage');
   resize();
   $('#backBtn').textContent = '↩ Volver al menú';
-  $('#backBtn').classList.remove('hidden');
+  $('#backBtn').classList.remove('hidden', 'in-game');
   $('#resetBtn').classList.remove('hidden');
   pushScreens();
   sfx.fanfare();
@@ -650,7 +701,7 @@ function renderLobby() {
   let html = sorted.map(p => `
     <li class="slot ${p.conn ? '' : 'offline'} ${now - p.joinedAt < 800 ? 'new' : ''}" style="--c:${p.color}">
       <canvas class="buddy" width="160" height="150" data-pid="${esc(p.pid)}"></canvas>
-      <span class="name">${esc(p.name)}</span>
+      <span class="name">${p.conn ? '' : '💤 '}${esc(p.name)}</span>
       <span class="score">${p === lead ? '👑 ' : ''}${p.score} pts</span>
     </li>`).join('');
   for (let i = sorted.length; i < MAX_PLAYERS; i++) html += `<li class="slot empty"><span class="q">?</span><span class="name">Libre</span></li>`;
@@ -733,12 +784,8 @@ function resize() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-function drawCountdown(c) {
-  const e = COUNTDOWN - c.t; // seconds since the countdown started
-  g.fillStyle = 'rgba(25,20,45,.5)';
-  g.fillRect(0, 0, cw, ch);
-
-  // intro card
+// The game's card: name, emoji and what to do. e = seconds since it appeared (for the pop-in).
+function drawIntro(c, e) {
   const k = ease.outBack(clamp01(e / 0.45));
   const w = Math.min(cw * 0.86, 900), h = 160;
   g.save();
@@ -757,6 +804,35 @@ function drawCountdown(c) {
   const ds = fit(g, c.def.desc, w - 200, 24, 600);
   text(g, c.def.desc, -w / 2 + 170, 28, ds, { fill: '#5d5d75', stroke: null, align: 'left', weight: 600 });
   g.restore();
+}
+
+// Before the countdown: the card, and everybody's buddy with a ✓ once they press «¡Listo!» on the phone.
+function drawReady(c) {
+  const e = READY_MAX - c.readyT;
+  g.fillStyle = 'rgba(25,20,45,.55)';
+  g.fillRect(0, 0, cw, ch);
+  drawIntro(c, e);
+  const list = [...c.ids].map(id => players.get(id)).filter(Boolean);
+  const n = list.length, size = Math.min(130, (cw * 0.9) / Math.max(1, n));
+  const y = ch * 0.6, t = performance.now() / 1000;
+  list.forEach((p, i) => {
+    const x = cw / 2 + (i - (n - 1) / 2) * size;
+    const ok = c.ready.has(p.pid);
+    const hop = ok ? Math.max(0, Math.sin(t * 6 + i)) * 10 : 0;
+    drawBuddy(g, x, y, size * 0.3, p.color, { t, seed: p.seed, style: p.style, img: p.img, mood: ok ? 'win' : p.conn ? 'focus' : 'sad', lift: hop, alpha: p.conn ? 1 : 0.4 });
+    text(g, p.name, x, y + size * 0.22, Math.min(22, size * 0.18), { fill: p.color });
+    text(g, ok ? '✅' : p.conn ? '⏳' : '💤', x, y - size * 0.95, Math.min(34, size * 0.28), { stroke: null });
+  });
+  const left = Math.max(0, Math.ceil(c.readyT));
+  const nOk = list.filter(p => c.ready.has(p.pid)).length;
+  text(g, `Pulsad ✋ «¡Listo!» en el móvil · ${nOk}/${n} listos · empieza en ${left} s`, cw / 2, ch * 0.86, Math.min(30, cw / 40), { fill: '#fff' });
+}
+
+function drawCountdown(c) {
+  const e = COUNTDOWN - c.t + READY_MAX; // the card is already in place
+  g.fillStyle = 'rgba(25,20,45,.5)';
+  g.fillRect(0, 0, cw, ch);
+  drawIntro(c, e);
 
   // 3, 2, 1
   const n = Math.max(1, Math.ceil(c.t));
@@ -801,7 +877,18 @@ function frame(now) {
   }
 
   if (mode === 'game' && current) {
-    if (current.phase === 'countdown') {
+    if (current.phase === 'ready') {
+      // everybody here pressed «¡Listo!» (or the wait ran out): 3, 2, 1
+      current.readyT -= dt;
+      const here = [...current.ids].filter(id => players.get(id)?.conn);
+      if (current.readyT <= 0 || (here.length && here.every(id => current.ready.has(id)))) {
+        current.phase = 'countdown';
+        current.t = COUNTDOWN;
+        lastTick = COUNTDOWN;
+        sfx.tick();
+        pushScreens();
+      }
+    } else if (current.phase === 'countdown') {
       current.t -= dt;
       const n = Math.ceil(current.t);
       if (n < lastTick && n > 0) sfx.tick();
@@ -821,7 +908,8 @@ function frame(now) {
   // finish() may have run inside update(), so check the mode again.
   if (mode === 'game' && current) {
     current.inst.draw(g, cw, ch);
-    if (current.phase === 'countdown') drawCountdown(current);
+    if (current.phase === 'ready') drawReady(current);
+    else if (current.phase === 'countdown') drawCountdown(current);
     else if (current.goT > 0) drawGo(current);
   } else if ((mode === 'results' || mode === 'final') && current?.scene) {
     current.scene.update(dt);
@@ -871,6 +959,38 @@ $('#mus').addEventListener('click', e => {
 musicLabel();
 music.play();
 $('#resetBtn').addEventListener('click', resetNight);
+
+// The TV (often a laptop) must not go to sleep in the middle of the night: needs a first click or key.
+let tvLock = null;
+async function tvAwake() { try { if (!tvLock || tvLock.released) tvLock = await navigator.wakeLock?.request('screen'); } catch {} }
+for (const ev of ['click', 'keydown']) document.addEventListener(ev, tvAwake);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tvAwake(); });
+
+// ---------------------------------------------------------------- settings (⚙️)
+function renderSettings() {
+  $('#lenOpts').innerHTML = LENGTHS.map(([k, label]) => `<button data-len="${k}" class="${k === lengthKey ? 'on' : ''}">${label}</button>`).join('');
+  $('#offCount').textContent = `${ALL_GAMES.length - off.size} de ${ALL_GAMES.length} activados`;
+  $('#offList').innerHTML = CATS.map(([cat, title]) => `<h4>${title}</h4>` + ALL_GAMES.filter(g => g.cat === cat).map(g =>
+    `<button data-off="${g.id}" class="${off.has(g.id) ? 'is-off' : ''}" style="--c:${g.color}"><span>${g.emoji}</span>${esc(g.name)}</button>`).join('')).join('');
+}
+function settingsChanged() {
+  applySettings();
+  for (const [pid, v] of votes) if (v !== SURPRISE.id && off.has(v)) votes.delete(pid);
+  checkVotes();
+  renderSettings();
+  renderLobby();
+  pushScreens();
+}
+$('#setBtn').addEventListener('click', () => { renderSettings(); $('#settings').classList.remove('hidden'); });
+$('#setClose').addEventListener('click', () => $('#settings').classList.add('hidden'));
+$('#settings').addEventListener('click', e => {
+  if (e.target.id === 'settings') return $('#settings').classList.add('hidden');
+  const len = e.target.closest('[data-len]')?.dataset.len;
+  if (len) { lengthKey = len; return settingsChanged(); }
+  const id = e.target.closest('[data-off]')?.dataset.off;
+  if (id) { if (off.has(id)) off.delete(id); else if (off.size < ALL_GAMES.length - 1) off.add(id); return settingsChanged(); }
+  if (e.target.id === 'allOn') { off.clear(); settingsChanged(); }
+});
 $('#fs').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen?.();
   else document.documentElement.requestFullscreen?.();

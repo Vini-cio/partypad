@@ -5,13 +5,13 @@ import { text, badge, INK, roundRect, star } from './gfx.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
-import { fitWorld, readStick, separate, scoreStrip, timer } from './kit.js';
+import { fitWorld, readStick, separate, scoreStrip, timer, scaled } from './kit.js';
 import { arenaBackdrop } from './art.js';
 
 const COLS = 11, ROWS = 6, CELL = 130, WALL = 16, R = 20;
 const W = COLS * CELL, H = ROWS * CELL;
 const ACC = 1500, FRICTION = 1.6, MAX = 560;
-const ROUNDS = 3, ROUND_TIME = 40, PAUSE = 2.6;
+const ROUNDS_BASE = 3, ROUND_TIME = 40, PAUSE = 2.6;
 const POINTS = [5, 3, 2, 1];
 
 function makeMaze() {
@@ -67,6 +67,7 @@ export default {
   hint: 'Empuja tu bola · ✋ frena',
 
   create(api) {
+    const ROUNDS = scaled(ROUNDS_BASE, 2);
     const ps = api.players.map(p => ({ p, seed: p.seed, x: 0, y: 0, vx: 0, vy: 0, ix: 0, iy: 0, score: 0, wins: 0, done: false, fall: 0, spin: 0, gone: false }));
     const fx = new FX();
     let maze = makeMaze();
@@ -214,7 +215,7 @@ export default {
         g.restore();
         scoreStrip(g, live(), '🌀', s => s.score);
         if (phase === 'play') timer(g, w, ROUND_TIME - t, 8);
-        badge(g, 24, h - 28, `Laberinto ${round + 1}/${ROUNDS}`, 18);
+        badge(g, 150, h - 28, `Laberinto ${round + 1}/${ROUNDS}`, 18);
         if (phase === 'pause') {
           const last = round + 1 >= ROUNDS;
           text(g, last ? '🏁 ¡Último laberinto terminado!' : '🏁 ¡Siguiente laberinto!', w / 2, h / 2, 48, { fill: '#ffd34d', maxW: w - 60 });
