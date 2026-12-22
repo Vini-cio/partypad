@@ -8,6 +8,8 @@ Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin ap
 - **100 % estático**: HTML, CSS y JS sin build. Se sirve tal cual desde GitHub Pages.
 - **Tiempo real por WebRTC** con [PeerJS](https://peerjs.com/): la tele abre una sala (un peer con id `partypad-v1-ABCD`)
   y los móviles se conectan **directamente** a ella. El servidor público gratuito de PeerJS solo se usa para el primer contacto.
+- **Física** con [planck.js](https://github.com/piqnt/planck.js) (Box2D en JavaScript, licencia MIT), copiado en `js/vendor/`
+  y usado desde `js/games/phys.js` en la torre de regalos, el balancín y el turrón. La calcula solo la tele.
 - **La tele manda**: lleva todo el estado del juego y lo dibuja en un `<canvas>`. Los móviles solo envían toques y
   joystick, y muestran la pantalla de mando que la tele les pide.
 - Si un móvil se desconecta (recarga, wifi), tiene **15 s** para volver con su color y sus puntos.
@@ -58,7 +60,8 @@ js/games/<juego>.js un fichero por minijuego
 | 🎁 Amigo invisible de mentira | carta y votos | Véndele a todos en voz alta el regalo absurdo que te ha tocado; gana el mejor vendedor (mín. 3) |
 | ☃️ Guerra de bolas de nieve | joystick + ❄️ | Lanza bolas hacia donde miras y escóndete tras los fuertes; cada impacto es un punto |
 | 🛷 Trineo cuesta abajo | joystick + ⤴️ | Esquiva árboles y rocas, salta y recoge regalos; cada vez más rápido |
-| 🗼 Torre de regalos | botón por turnos | Suelta el regalo sobre la torre; lo que sobresale se cae y si fallas quedas fuera |
+| 🗼 Torre de regalos | botón por turnos | Física de verdad: suelta el regalo de la grúa sobre la pila (cajas anchas, altas y bolas que ruedan); si se cae algo en tu turno pierdes un ❤️ (hay dos) |
+| 🍫 Saca el turrón | joystick + ✋ por turnos | Torre de turrones con física: elige uno, mantén ✋ para sacarlo poco a poco (los que cargan peso hacen temblar la torre) y ponlo arriba. Quien la tire pierde |
 | 🦌 Simón de los renos | 4 botones de colores | Repite la secuencia que hacen los renos en la tele; un fallo y fuera |
 | 🍇 Las 12 uvas | botón | Toca justo en cada campanada (los cuartos no cuentan); más puntos cuanto más preciso |
 | 🦌 Vuelo de renos | botón | Aletea entre las chimeneas; cada una que pasas es un punto |
@@ -76,7 +79,7 @@ js/games/<juego>.js un fichero por minijuego
 | 🟥 Baldosas de colores | joystick + 💨 | Ponte en el color que dice la tele antes de que caigan las demás baldosas |
 | 🧊 Hielo fino | joystick + ⤴️ | El hielo se agrieta si te quedas quieto; salta los agujeros |
 | ⛄ Bola de nieve gigante | joystick + 💨 | Rueda por la nieve para crecer; al chocar, la bola grande le roba a la pequeña |
-| ⚖️ El balancín | joystick + ⤴️ | Un balancín que se inclina con el peso de todos; los regalos que caen resbalan y empujan: sáltalos o te tiran |
+| ⚖️ El balancín | joystick + ⤴️ | Física de verdad: el balancín gira con el peso de todos, os empujáis al chocar y los regalos resbalan y las bolas ruedan: sáltalos o te tiran |
 | ⚽ Fútbol en la nieve | joystick + 🦶 | Dos equipos: conduce el balón corriendo hacia él y chuta hacia donde miras |
 | 🏒 Hockey a cuatro bandas | joystick + 💥 | Cada lado de la pista es la portería de alguien; cada gol encajado quita una vida |
 | 🏀 Canasta navideña | botón | Toca cuando la barra de fuerza esté en verde; en el centro es triple |
@@ -115,10 +118,15 @@ Los juegos de pantalla dividida reparten la tele según cuántos jueguen: 1 ente
 - **Votación**: cada móvil vota el siguiente juego. Cuando todos han votado (o se acaba el tiempo), la tele hace el
   sorteo: una ruleta recorre los juegos votados y se para en el ganador (si hay empate, gira solo entre los empatados).
   Si solo hay un jugador no hay votación ni sorteo: el juego que elige empieza al momento. Si todos votan el mismo, tampoco hay sorteo.
-- **Sacar a un jugador**: en la tele, toca su ficha en la sala y confirma. Su móvil lo avisa y no se reconecta solo (puede volver a entrar a mano).
   Los juegos de enfrentarse (bolas de nieve, almohadas, sumo, fútbol, voleibol, hockey, petardos, bola gigante)
   piden al menos 2 jugadores. La opción **🎲 Sorpresa** elige un juego
   al azar, primero entre los que aún no se han jugado. Los juegos ya jugados salen marcados con ✓ en la tele y en el móvil.
+- **Sacar a un jugador**: en la tele, toca su ficha en la sala y confirma. Su móvil lo avisa y no se reconecta solo (puede volver a entrar a mano).
+- **Por equipos** (⚙️ Ajustes → Modo de juego): cada jugador es 🔴 o 🔵 (se reparten solos, cada uno puede cambiarse
+  desde su móvil y la tele tiene 🔀 Mezclar). En fútbol, vóley y tira y afloja juega cada equipo junto; en el resto cada
+  uno juega a lo suyo y la ronda (🏆) es para el equipo con mejor media de puntos. Un aro de color bajo cada muñeco
+  dice de qué equipo es, y el podio final anuncia el equipo ganador.
+- **¡FIN!**: al acabar cada juego, el último momento se ve a cámara lenta con el ganador antes de los resultados.
 - **¡Listo!**: antes de cada juego la tele lo presenta y cada móvil explica en qué consiste y qué mando usa; cada uno
   pulsa «✋ ¡Listo!» y la cuenta atrás empieza cuando están todos (o a los 20 s).
 - **⚙️ Ajustes** (en la tele, se guardan en ese navegador): juegos cortos (×0,6), normales o largos (×1,5), y quitar

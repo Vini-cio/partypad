@@ -2,7 +2,7 @@
 // Phones only send inputs; all game state lives here.
 import { PREFIX, MAX_PLAYERS, COLORS, randomCode, send } from './net.js';
 import { unlockAudio, audioReady, soundOn, setSound, sfx, music } from './audio.js';
-import { drawBuddy, cleanLook, setLook } from './games/buddy.js';
+import { drawBuddy, cleanLook, setLook, setTeam } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
 import { text, panel, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
@@ -62,11 +62,12 @@ import doors from './games/doors.js';
 import elves from './games/elves.js';
 import climb from './games/climb.js';
 import darkmaze from './games/darkmaze.js';
-import { prefs } from './games/kit.js';
+import turron from './games/turron.js';
+import { prefs, TEAMS } from './games/kit.js';
 
 const ALL_GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
-  gifts, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
+  gifts, turron, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
   flap, drift, platform, waddle, lava, meteor, rope,
   pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
   soccer, hockey, basket, volley, catapult, targets,
@@ -74,16 +75,28 @@ const ALL_GAMES = [
   balloon, hotbomb, clock, tug, doors, elves, climb, darkmaze,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
-const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
+const XMAS_GAMES = new Set(['turron', 'giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
 for (const g of ALL_GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
 const XMAS_CAT = ['navidad', '🎄 Navideños'];
 const CATS = [...(XMAS ? [XMAS_CAT] : []), ['fiesta', '🎉 Fiesta de minijuegos'], ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
 const COUNTDOWN = 3;
+const FINALE = 1.7; // seconds of slow motion and «¡FIN!» between the end of a game and its results
 const READY_MAX = 20; // seconds the TV waits for everybody to press «¡Listo!» before the countdown
 
 // TV settings, kept in this browser: how long the games last and which games are switched off.
 const LENGTHS = [['short', '⚡ Cortos', 0.6], ['normal', '⏱️ Normales', 1], ['long', '🐢 Largos', 1.5]];
 let lengthKey = localStorage.getItem('pp-len') || 'normal';
+// Team mode: everyone is red or blue; each game, the team whose players did better on average takes a 🏆.
+let teamMode = localStorage.getItem('pp-teams') === '1';
+let teamWins = [0, 0];
+const teamSizes = () => [0, 1].map(tm => [...players.values()].filter(p => p.team === tm).length);
+function syncTeams() { for (const p of players.values()) setTeam(p.color, teamMode ? p.team : null); }
+function shuffleTeams() {
+  const list = [...players.values()].sort(() => Math.random() - 0.5);
+  list.forEach((p, i) => { p.team = i % 2; });
+  syncTeams();
+}
+function teamInfo(winner = -1) { return teamMode ? { names: TEAMS, wins: [...teamWins], winner } : null; }
 const off = new Set((() => { try { return JSON.parse(localStorage.getItem('pp-off') || '[]'); } catch { return []; } })());
 let GAMES = [];
 function applySettings() {
@@ -236,6 +249,9 @@ function join(conn, msg) {
     if ('photo' in msg) setPhoto(p, msg.photo);
     p.look = cleanLook(msg.look);
     setLook(color, p.look);
+    const [r, b] = teamSizes();
+    p.team = r <= b ? 0 : 1;
+    setTeam(color, teamMode ? p.team : null);
     players.set(pid, p);
     sfx.join();
   }
@@ -298,7 +314,7 @@ function dropFromGame(pid) {
 
 function remove(pid) {
   const gone = players.get(pid);
-  if (gone) { clearTimeout(gone.gone); clearTimeout(gone.drop); setLook(gone.color, null); }
+  if (gone) { clearTimeout(gone.gone); clearTimeout(gone.drop); setLook(gone.color, null); setTeam(gone.color, null); }
   players.delete(pid);
   votes.delete(pid);
   checkVotes();
@@ -335,6 +351,7 @@ function photoPart(p, msg) {
 function onMessage(p, msg) {
   if (msg.t === 'photo') photoPart(p, msg);
   else if (msg.t === 'vote') castVote(p, msg.game);
+  else if (msg.t === 'team' && teamMode && mode === 'lobby') { p.team = p.team === 0 ? 1 : 0; syncTeams(); sfx.click(); renderLobby(); pushScreens(); }
   else if (msg.t === 'look') { p.look = cleanLook(msg.look); setLook(p.color, p.look); renderLobby(); }
   else if (msg.t === 'menu' && mode === 'results' && Date.now() - resultsAt >= RESULTS_MIN) toLobby();
   else if (msg.t === 'menu' && mode === 'final') toLobby();
@@ -516,6 +533,7 @@ function screenFor(p) {
       canFinal: history.length > 0 && p === leader(),
       surprise: { ...SURPRISE, votes: voteCount(SURPRISE.id), fresh: GAMES.filter(g => canPlay(g) && !played.has(g.id)).length },
       voted: votes.size, total: online().length, left: voteDeadline ? Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000)) : null,
+      team: teamMode ? { mine: p.team, names: TEAMS, wins: teamWins, sizes: teamSizes() } : null,
     };
   }
   if (mode === 'game') {
@@ -548,6 +566,7 @@ function screenFor(p) {
     t: 'screen', screen: 'results',
     rank: r ? r.rank : null, of: current?.results?.length || 0, label: r ? r.label : '', pts: r ? r.pts : 0,
     wait: Math.max(0, Math.ceil((resultsAt + RESULTS_MIN - Date.now()) / 1000)), canFinal: history.length > 0 && p === leader(),
+    team: current?.team ? { won: current.team.winner === p.team, tie: current.team.winner < 0, icon: TEAMS[p.team].icon, wins: current.team.wins } : null,
   };
 }
 
@@ -567,12 +586,12 @@ function startGame(id) {
   votes.clear();
   voteDeadline = 0;
   deciding = null;
-  const list = on.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed, img: p.img }));
+  const list = on.map(p => ({ id: p.pid, name: p.name, color: p.color, style: p.style, seed: p.seed, img: p.img, team: teamMode ? p.team : undefined }));
   current = { def, phase: 'ready', readyT: READY_MAX, ready: new Set(), t: COUNTDOWN, goT: 0, ids: new Set(list.map(p => p.id)), ended: false };
   current.inst = def.create({
     players: list,
     sendTo: (pid, msg) => send(players.get(pid)?.conn, msg && msg.t === 'screen' ? { game: `${def.emoji} ${def.name}`, ...msg } : msg),
-    finish: ranking => finishGame(ranking),
+    finish: ranking => beginFinale(ranking),
   });
   mode = 'game';
   music.stop();
@@ -583,6 +602,31 @@ function startGame(id) {
   resize();
   pushScreens();
   sfx.tick();
+}
+
+// The last moment of a game plays in slow motion under a big «¡FIN!» before the results.
+function beginFinale(ranking) {
+  if (!current || current.ended || current.finale) return;
+  if (current.phase !== 'play') return finishGame(ranking);
+  current.finale = { ranking, t: 0 };
+  sfx.finish();
+}
+function drawFinale(c) {
+  const k = c.finale.t / FINALE;
+  g.save();
+  g.fillStyle = `rgba(10,8,30,${0.45 * clamp01(k * 4)})`;
+  g.fillRect(0, 0, cw, ch);
+  g.translate(cw / 2, ch * 0.45);
+  const s = ease.outBack(clamp01(k * 3));
+  g.scale(s, s);
+  g.rotate(-0.05);
+  text(g, '¡FIN!', 0, 0, Math.min(220, ch * 0.3), { fill: '#ffd34d', line: 24 });
+  const top = c.finale.ranking[0] && players.get(c.finale.ranking[0].id);
+  if (top && c.finale.ranking.length > 1 && k > 0.3) {
+    g.globalAlpha = clamp01((k - 0.3) * 4);
+    text(g, `🏆 ${top.name}`, 0, Math.min(150, ch * 0.2), Math.min(70, ch * 0.09), { fill: top.color, line: 10 });
+  }
+  g.restore();
 }
 
 function finishGame(ranking) {
@@ -606,7 +650,15 @@ function finishGame(ranking) {
   played.set(current.def.id, (played.get(current.def.id) || 0) + 1);
   history.push(current.def.id);
   recordStats(current.results);
-  current.scene = createResults({ def: current.def, results: current.results, players });
+  current.team = null;
+  if (teamMode) {
+    // the round goes to the team whose players got more points on average (fair with uneven teams)
+    const avg = [0, 1].map(tm => { const rs = current.results.filter(r => players.get(r.id)?.team === tm); return rs.length ? rs.reduce((a, r) => a + r.pts, 0) / rs.length : null; });
+    const winner = avg[0] === null || avg[1] === null || Math.abs(avg[0] - avg[1]) < 1e-9 ? -1 : avg[0] > avg[1] ? 0 : 1;
+    if (winner >= 0) teamWins[winner]++;
+    current.team = teamInfo(winner);
+  }
+  current.scene = createResults({ def: current.def, results: current.results, players, team: current.team });
   mode = 'results';
   $('#backBtn').classList.remove('in-game');
   $('#backBtn').textContent = '↩ Volver al menú';
@@ -664,7 +716,8 @@ function showFinal() {
   votes.clear(); voteDeadline = 0; deciding = null;
   const ranks = overallRanks();
   current = { final: true, ranks, awards: awards() };
-  current.scene = createFinal({ ranks, awards: current.awards, games: history.length });
+  current.team = teamInfo(teamWins[0] === teamWins[1] ? -1 : teamWins[0] > teamWins[1] ? 0 : 1);
+  current.scene = createFinal({ ranks, awards: current.awards, games: history.length, team: current.team });
   mode = 'final';
   show('stage');
   resize();
@@ -676,6 +729,7 @@ function showFinal() {
 }
 function resetNight() {
   for (const p of players.values()) { p.score = 0; p.stats = null; }
+  teamWins = [0, 0];
   played.clear();
   history = [];
   toLobby();
@@ -714,10 +768,15 @@ function renderLobby() {
   const sorted = [...players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
   const now = Date.now();
   $('#count').textContent = `${players.size}/${MAX_PLAYERS}`;
+  $('#teamBar').classList.toggle('hidden', !teamMode);
+  if (teamMode) {
+    const [r, b] = teamSizes();
+    $('#teamBar').innerHTML = `<span class="tm tm0">${TEAMS[0].icon} ${TEAMS[0].name} <small>${r}</small> <b>🏆 ${teamWins[0]}</b></span><button id="mixTeams" class="chip" title="Repartir los equipos al azar">🔀 Mezclar</button><span class="tm tm1"><b>🏆 ${teamWins[1]}</b> <small>${b}</small> ${TEAMS[1].name} ${TEAMS[1].icon}</span>`;
+  }
   let html = sorted.map(p => `
-    <li class="slot ${p.conn ? '' : 'offline'} ${now - p.joinedAt < 800 ? 'new' : ''}" style="--c:${p.color}" data-pid="${esc(p.pid)}" title="Toca para sacar a ${esc(p.name)} de la sala">
+    <li class="slot ${p.conn ? '' : 'offline'} ${now - p.joinedAt < 800 ? 'new' : ''} ${teamMode ? `team-${p.team}` : ''}" style="--c:${p.color}" data-pid="${esc(p.pid)}" title="Toca para sacar a ${esc(p.name)} de la sala">
       <canvas class="buddy" width="160" height="150" data-pid="${esc(p.pid)}"></canvas>
-      <span class="name">${p.conn ? '' : '💤 '}${esc(p.name)}</span>
+      <span class="name">${teamMode ? TEAMS[p.team].icon + ' ' : ''}${p.conn ? '' : '💤 '}${esc(p.name)}</span>
       <span class="score">${p === lead ? '👑 ' : ''}${p.score} pts</span>
     </li>`).join('');
   for (let i = sorted.length; i < MAX_PLAYERS; i++) html += `<li class="slot empty"><span class="q">?</span><span class="name">Libre</span></li>`;
@@ -918,7 +977,11 @@ function frame(now) {
       }
     } else {
       current.goT = Math.max(0, current.goT - dt);
-      current.inst.update(dt);
+      if (current.finale) {
+        current.finale.t += dt;
+        try { current.inst.update(dt * 0.25); } catch {} // a game that already ended may not expect more updates
+        if (current.finale.t >= FINALE) finishGame(current.finale.ranking);
+      } else current.inst.update(dt);
     }
   }
   // finish() may have run inside update(), so check the mode again.
@@ -927,6 +990,7 @@ function frame(now) {
     if (current.phase === 'ready') drawReady(current);
     else if (current.phase === 'countdown') drawCountdown(current);
     else if (current.goT > 0) drawGo(current);
+    if (current.finale) drawFinale(current);
   } else if ((mode === 'results' || mode === 'final') && current?.scene) {
     current.scene.update(dt);
     current.scene.draw(g, cw, ch);
@@ -965,6 +1029,13 @@ $('#backBtn').addEventListener('click', () => {
   toLobby();
 });
 $('#finalBtn').addEventListener('click', showFinal);
+$('#teamBar').addEventListener('click', e => {
+  if (e.target.id !== 'mixTeams' || mode !== 'lobby') return;
+  shuffleTeams();
+  sfx.whoosh();
+  renderLobby();
+  pushScreens();
+});
 $('#players').addEventListener('click', e => {
   const li = e.target.closest('.slot[data-pid]');
   const p = li && players.get(li.dataset.pid);
@@ -989,6 +1060,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------------------------------------------------------------- settings (⚙️)
 function renderSettings() {
+  $('#modeOpts').innerHTML = [[0, '👤 Cada uno por su cuenta'], [1, '👥 Por equipos (🔴 vs 🔵)']].map(([v, label]) => `<button data-team="${v}" class="${+teamMode === v ? 'on' : ''}">${label}</button>`).join('');
   $('#lenOpts').innerHTML = LENGTHS.map(([k, label]) => `<button data-len="${k}" class="${k === lengthKey ? 'on' : ''}">${label}</button>`).join('');
   $('#offCount').textContent = `${ALL_GAMES.length - off.size} de ${ALL_GAMES.length} activados`;
   $('#offList').innerHTML = CATS.map(([cat, title]) => `<h4>${title}</h4>` + ALL_GAMES.filter(g => g.cat === cat).map(g =>
@@ -1006,6 +1078,13 @@ $('#setBtn').addEventListener('click', () => { renderSettings(); $('#settings').
 $('#setClose').addEventListener('click', () => $('#settings').classList.add('hidden'));
 $('#settings').addEventListener('click', e => {
   if (e.target.id === 'settings') return $('#settings').classList.add('hidden');
+  const tm = e.target.closest('[data-team]')?.dataset.team;
+  if (tm !== undefined) {
+    teamMode = tm === '1';
+    localStorage.setItem('pp-teams', teamMode ? '1' : '0');
+    syncTeams();
+    return settingsChanged();
+  }
   const len = e.target.closest('[data-len]')?.dataset.len;
   if (len) { lengthKey = len; return settingsChanged(); }
   const id = e.target.closest('[data-off]')?.dataset.off;

@@ -366,6 +366,14 @@ function render(m) {
       }).join('');
       if (!same) lobbyShownAt = Date.now();
       $('#lobbyFinal').classList.toggle('hidden', !m.canFinal);
+      // team mode: which team you are on, and a button to change
+      $('#teamBox').classList.toggle('hidden', !m.team);
+      if (m.team) {
+        const tm = m.team.names[m.team.mine], other = m.team.names[1 - m.team.mine];
+        $('#teamBox').style.setProperty('--tc', tm.color);
+        $('#teamName').textContent = `${tm.icon} Equipo ${tm.name} · 🏆 ${m.team.wins[m.team.mine]}–${m.team.wins[1 - m.team.mine]}`;
+        $('#teamSwap').textContent = `Cambiar a ${other.icon}`;
+      }
       lobbyState = m;
       startVoteClock(m.left);
       if (!same) $('#lobby').scrollTop = 0;
@@ -476,7 +484,7 @@ function render(m) {
         lockMenu(0);
       } else {
         $('#resRank').textContent = m.rank ? `${medal || ''} ${m.rank}º de ${m.of}` : 'Fin de la partida';
-        $('#resLabel').textContent = m.rank ? `${m.label} · +${m.pts} pts` : '';
+        $('#resLabel').textContent = (m.rank ? `${m.label} · +${m.pts} pts` : '') + (m.team ? ` · ${m.team.tie ? '🤝 Ronda empatada' : m.team.won ? `${m.team.icon} ¡Tu equipo gana la ronda!` : `${m.team.icon} Tu equipo pierde la ronda`}` : '');
         $('#finalPhoneBtn').classList.toggle('hidden', !m.canFinal);
         // the buttons stay locked for a few seconds so a player still mashing does not skip the results
         if (!same) { $('#menuBtn').textContent = '🗳️ Votar el siguiente juego'; lockMenu(m.wait ?? 6); }
@@ -581,6 +589,7 @@ function paintVoteLine() {
 $('#menuBtn').addEventListener('click', () => send(conn, { t: 'menu' }));
 $('#finalPhoneBtn').addEventListener('click', () => send(conn, { t: 'final' }));
 $('#lobbyFinal').addEventListener('click', () => send(conn, { t: 'final' }));
+$('#teamSwap').addEventListener('click', () => { send(conn, { t: 'team' }); buzz(15); sfx.click(); });
 let menuTimer = null;
 function lockMenu(secs) {
   clearInterval(menuTimer);
@@ -663,6 +672,8 @@ setInterval(() => {
   send(conn, { t: 'in', k: 'stick', x: qx, y: qy });
 }, 40);
 
+// games that need to know how long ✋ is held (pull a turrón) also get the release
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#aBtn').addEventListener(ev, () => send(conn, { t: 'in', k: 'aUp' }));
 $('#aBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
   send(conn, { t: 'in', k: 'a' });

@@ -87,6 +87,9 @@ export function separate(list, r) {
 // Two teams, alternating so they stay even. Mutates s.team (0 or 1).
 export const TEAMS = [{ name: 'Rojos', color: '#e8283b', icon: '🔴' }, { name: 'Azules', color: '#3fa7ff', icon: '🔵' }];
 export function makeTeams(list) {
+  // team mode: the teams chosen in the lobby, as long as both have someone in this game
+  const set = list.map(s => s.p?.team);
+  if (set.every(v => v === 0 || v === 1) && set.includes(0) && set.includes(1)) { list.forEach(s => { s.team = s.p.team; }); return list; }
   const order = [...list].sort(() => Math.random() - 0.5);
   order.forEach((s, i) => { s.team = i % 2; });
   return list;

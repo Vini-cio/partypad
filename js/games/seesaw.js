@@ -1,18 +1,22 @@
-// El balancín: everyone stands on a giant seesaw over the snow. It tilts with everybody's weight
-// and you slide downhill. Presents fall on it too. Slide off an end and you are out.
-import { text, roundRect, INK } from './gfx.js';
+// El balancín: everyone stands on a giant seesaw over the snow, with real physics. The plank turns on its
+// pivot with everybody's weight, players and presents are solid bodies that bump and shove each other,
+// presents slide downhill and baubles roll. Fall off and you are out.
+import { text, roundRect, INK, shade } from './gfx.js';
 import { sky, mountains, pine, snowGround } from './art.js';
 import { drawBuddy } from './buddy.js';
 import { FX } from './fx.js';
 import { clamp } from '../net.js';
 import { sfx } from '../audio.js';
 import { scoreStrip, timer, elimRanking, scaled } from './kit.js';
+import { World, Vec2, Box, RevoluteJoint, stepper, ball, box, grounded } from './phys.js';
 
-const HALF = 620;          // half plank length
-const R = 30;
-const RUN = 340, SLIDE = 900, JUMP = 0.6;
+const S = 50;                 // pixels per metre
+const HALF = 12.4;            // half the plank, in metres
+const R = 0.6;                // player radius
+const RUN = 6.8, ACC = 20, JUMP_V = 8.4, JUMP_CD = 1.05;
 const MAX_TILT = 0.42;
 const DURATION_BASE = 75;
+const PX = 800, PY = 600;     // where the pivot is drawn
 
 export default {
   id: 'seesaw',
@@ -20,7 +24,7 @@ export default {
   emoji: '⚖️',
   color: '#a1887f',
   cat: 'accion',
-  desc: 'Todos sobre un balancín gigante que se inclina con el peso. Caen regalos que resbalan y te empujan: salta con ⤴️ para que pasen por debajo. ¡No te caigas!',
+  desc: 'Todos sobre un balancín gigante con física de verdad: se inclina con el peso de todos, os empujáis al chocar y caen regalos que resbalan y bolas que ruedan. Salta con ⤴️ para esquivarlos. ¡No te caigas!',
   controls: 'stick',
   aLabel: '⤴️',
   hint: 'Muévete y salta ⤴️ los regalos que resbalan',
@@ -28,13 +32,41 @@ export default {
   create(api) {
     const DURATION = scaled(DURATION_BASE, 10);
     const n = api.players.length;
-    const ps = api.players.map((p, i) => ({ p, u: (i - (n - 1) / 2) * (n > 1 ? 900 / (n - 1) : 0) * 0.6, v: 0, ix: 0, jump: 0, out: false, outAt: 0, fall: 0, fx: 0, fy: 0, fvy: 0, seed: p.seed }));
-    const gifts = []; // { u, v, y (height above plank), vy, landed, c }
+    const world = new World({ gravity: Vec2(0, -25) });
+    const step = stepper(world, 60, 6, 10, 4);
+    const pivot = world.createBody();
+    const plank = world.createBody({ type: 'dynamic', position: Vec2(0, 0) });
+    plank.createFixture(new Box(HALF + 0.4, 0.34, Vec2(0, -0.34), 0), { density: 2, friction: 0.35 });
+    world.createJoint(new RevoluteJoint({ enableLimit: true, lowerAngle: -MAX_TILT, upperAngle: MAX_TILT }, pivot, plank, Vec2(0, 0)));
+    const I = plank.getInertia();
+
+    const ps = api.players.map((p, i) => {
+      const x = (i - (n - 1) / 2) * (n > 1 ? 18 / (n - 1) : 0) * 0.6;
+      const body = ball(world, x, R + 0.02, R, { density: 3, friction: 0.2, fixedRotation: true });
+      return { p, body, ix: 0, jcd: 0, out: false, outAt: 0, seed: p.seed, air: 0, u: x, jump: 0, hitT: 0 };
+    });
+    const bodyOf = new Map(ps.map(s => [s.body, s]));
+    const gifts = []; // { body, w, h | r, c, hit:Set }
     const fx = new FX();
-    let t = 0, th = 0, om = 0, ended = false, endAt = null, giftT = 6, W = 1600, PX = 800, PY = 600;
+    let t = 0, ended = false, endAt = null, giftT = 5;
     const alive = () => ps.filter(s => !s.out);
-    const plankY = u => PY + Math.sin(th) * u;
-    const plankX = u => PX + Math.cos(th) * u;
+    const tilt = () => plank.getAngle();
+
+    // a present landing on someone, or sliding into them, is felt on the phone
+    world.on('begin-contact', c => {
+      const a = c.getFixtureA().getBody(), b = c.getFixtureB().getBody();
+      const s = bodyOf.get(a) || bodyOf.get(b);
+      const gi = gifts.find(g => g.body === a || g.body === b);
+      if (!s || !gi || s.out || gi.hit.has(s)) return;
+      const rel = s.body.getLinearVelocity().clone().sub(gi.body.getLinearVelocity()).length();
+      if (rel < 2) return;
+      gi.hit.add(s);
+      s.hitT = 0.55;
+      sfx.hit(); fx.shake(5, 0.12);
+      const p = s.body.getPosition();
+      fx.pop(PX + p.x * S, PY - p.y * S - 90, '¡Pum!', { fill: '#fff', size: 26 });
+      api.sendTo(s.p.id, { t: 'vibrate', ms: 120 });
+    });
 
     function end() {
       if (ended) return;
@@ -42,109 +74,104 @@ export default {
       api.finish(elimRanking(ps, s => (s.out ? `${s.outAt.toFixed(1)} s` : '¡Equilibrista! 👑')));
     }
 
+    function dropGift() {
+      const c = ['#e8283b', '#1fa463', '#3fa7ff', '#b46bff', '#ff8c42'][Math.floor(Math.random() * 5)];
+      const x = (Math.random() - 0.5) * HALF * 1.6;
+      const speed = (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 3) * (1 + t / 45);
+      let gi;
+      if (t > 20 && Math.random() < 0.3) {
+        // a heavy bauble that rolls downhill
+        const body = ball(world, x, 12, 0.55, { density: 9, friction: 0.6, restitution: 0.15 });
+        gi = { body, r: 0.55, c };
+      } else {
+        const w = 0.9 + Math.random() * 0.5, h = 0.8 + Math.random() * 0.3;
+        const body = box(world, x, 12, w, h, { density: 7, friction: 0.05, angDamping: 1 });
+        gi = { body, w, h, c };
+      }
+      gi.body.setLinearVelocity(Vec2(speed, -4));
+      gi.hit = new Set();
+      gifts.push(gi);
+    }
+
     return {
-      peek: () => ({ ps, gifts, th: () => th }), // for the test bots
+      peek: () => ({ ps, gifts, th: () => -tilt(), plank }), // for the test bots
       input(pid, msg) {
         const s = ps.find(s => s.p.id === pid);
         if (!s || s.out) return;
         if (msg.k === 'stick') s.ix = clamp(+msg.x || 0, -1, 1);
-        else if (msg.k === 'a' && s.jump <= 0 && !(s.jcd > 0)) { s.jump = JUMP; s.jcd = JUMP + 0.45; sfx.step(); }
+        else if (msg.k === 'a') s.wantJump = 0.15; // a jump pressed just before landing still counts
       },
       leave(pid) {
         const i = ps.findIndex(s => s.p.id === pid);
-        if (i >= 0) ps.splice(i, 1);
+        if (i < 0) return;
+        world.destroyBody(ps[i].body);
+        ps.splice(i, 1);
         if (!alive().length) end();
       },
       update(dt) {
         t += dt;
         fx.update(dt);
         if (t >= DURATION || (endAt !== null && t >= endAt)) return end();
-        // torque from everybody standing on it and from the presents
-        let torque = 0;
-        for (const s of alive()) if (s.jump <= 0) torque += s.u;
-        for (const gi of gifts) if (gi.landed) torque += gi.u * 1.5;
-        const k = 0.0003 * (1 + t / 50); // one player alone at an end tilts it about 0.3 rad
-        om += (torque * k - th * 0.6 - om * 1.4) * dt * 3;
-        th = clamp(th + om * dt, -MAX_TILT, MAX_TILT);
-        if (Math.abs(th) >= MAX_TILT) om *= 0.3;
         giftT -= dt;
-        if (giftT <= 0) {
-          giftT = Math.max(1.5, 4.5 - t * 0.04);
-          gifts.push({ u: (Math.random() - 0.5) * HALF * 1.6, v: 0, y: 700, vy: 0, landed: false, c: ['#e8283b', '#1fa463', '#3fa7ff', '#b46bff'][Math.floor(Math.random() * 4)] });
-        }
+        if (giftT <= 0) { giftT = Math.max(1.4, 4.2 - t * 0.04); dropGift(); }
+        // the plank wants to go back level; it gets touchier as time goes by
+        const k = 2600 / (1 + t / 40), c = 2 * Math.sqrt(k * I) * 0.55;
+        step(dt, h => {
+          const a = plank.getAngle();
+          plank.applyTorque(-k * a - c * plank.getAngularVelocity(), true);
+          const tx = Math.cos(a), ty = Math.sin(a);
+          for (const s of ps) {
+            if (s.out) continue;
+            const on = grounded(s.body, 0.4);
+            const v = s.body.getLinearVelocity();
+            // walk along the plank: a capped push towards the speed the stick asks for
+            const along = v.x * tx + v.y * ty;
+            const want = s.ix * RUN;
+            const acc = clamp((want - along) * 8, -ACC, ACC) * (on ? 1 : 0.25) * (s.hitT > 0 ? 0.1 : 1); // knocked: no grip for a moment
+            const m = s.body.getMass();
+            s.body.applyForceToCenter(Vec2(tx * acc * m, ty * acc * m), true);
+            s.jcd -= h; s.wantJump = (s.wantJump || 0) - h;
+            if (s.wantJump > 0 && on && s.jcd <= 0) {
+              s.wantJump = 0; s.jcd = JUMP_CD;
+              const nx = -ty, ny = tx;
+              const vn = v.x * nx + v.y * ny;
+              s.body.applyLinearImpulse(Vec2(nx * (JUMP_V - vn) * m, ny * (JUMP_V - vn) * m), s.body.getPosition(), true);
+              sfx.step();
+            }
+            s.air = on ? 0 : s.air + h;
+          }
+        });
         for (const s of ps) {
-          if (s.out) { s.fvy += 1800 * dt; s.fy += s.fvy * dt; s.fall += dt; continue; }
-          s.jump -= dt; s.jcd = (s.jcd || 0) - dt;
-          // walking, plus sliding downhill when on the plank
-          const slide = s.jump > 0 ? 0 : Math.sin(th) * SLIDE;
-          s.v += ((s.ix * RUN) - s.v) * Math.min(1, dt * 6) + slide * dt;
-          s.v = clamp(s.v, -700, 700);
-          s.u += s.v * dt;
-          if (Math.abs(s.u) > HALF && s.jump <= 0) {
+          if (s.out) continue;
+          s.hitT -= dt;
+          const p = s.body.getPosition();
+          const a = tilt();
+          s.u = p.x * Math.cos(a) + p.y * Math.sin(a);
+          s.jump = s.air > 0.05 ? 1 : 0;
+          if (p.y < -2.2) {
             s.out = true; s.outAt = t;
-            s.fx = plankX(Math.sign(s.u) * HALF); s.fy = plankY(Math.sign(s.u) * HALF); s.fvy = -300;
             sfx.fail();
-            fx.pop(s.fx, s.fy - 80, `¡${s.p.name} se cae!`, { fill: s.p.color, size: 28 });
+            fx.pop(PX + p.x * S, PY - p.y * S - 80, `¡${s.p.name} se cae!`, { fill: s.p.color, size: 28 });
             api.sendTo(s.p.id, { t: 'vibrate', ms: 400 });
             api.sendTo(s.p.id, { t: 'toast', text: '⚖️ ¡Te caíste del balancín!', kind: 'no' });
-          } else if (Math.abs(s.u) > HALF) s.u = Math.sign(s.u) * HALF; // in the air over the end: hold on
-        }
-        // simple bumps along the plank
-        const al = alive().filter(s => s.jump <= 0).sort((a, b) => a.u - b.u);
-        for (let i = 1; i < al.length; i++) {
-          const a = al[i - 1], b = al[i];
-          if (b.u - a.u < R * 1.8) { const m = (a.u + b.u) / 2; a.u = m - R * 0.9; b.u = m + R * 0.9; const av = a.v; a.v = b.v * 0.8; b.v = av * 0.8; }
-        }
-        for (let i = gifts.length - 1; i >= 0; i--) {
-          const gi = gifts[i];
-          if (!gi.landed) {
-            gi.vy += 1500 * dt; gi.y -= gi.vy * dt;
-            if (gi.y <= 0) {
-              gi.y = 0; gi.landed = true; sfx.stack(); fx.shake(6, 0.15);
-              gi.v = (Math.random() < 0.5 ? -1 : 1) * (140 + Math.random() * 160) * (1 + t / 45); // it lands sliding, faster as time goes by
-              gi.hit = new Set();
-              // landing next to someone throws them back
-              for (const s of alive()) if (Math.abs(s.u - gi.u) < 95 && s.jump <= 0) {
-                s.v += Math.sign(s.u - gi.u || 1) * 750;
-                api.sendTo(s.p.id, { t: 'vibrate', ms: 150 });
-              }
-            }
-          } else {
-            gi.v += Math.sin(th) * SLIDE * 0.7 * dt;
-            gi.u += gi.v * dt;
-            // a sliding present shoves whoever is in its way (jump ⤴️ to let it pass under you)
-            for (const s of alive()) {
-              if (s.jump > 0) continue;
-              const d = s.u - gi.u;
-              if (Math.abs(d) >= R + 34) continue;
-              const dir = Math.abs(gi.v) > 40 ? Math.sign(gi.v) : Math.sign(d) || 1;
-              s.u = gi.u + dir * (R + 34);
-              s.v = gi.v * 1.15 + dir * 180;
-              if (!gi.hit.has(s)) {
-                gi.hit.add(s);
-                sfx.hit(); fx.shake(5, 0.12);
-                fx.pop(plankX(s.u), plankY(s.u) - 90, '¡Pum!', { fill: '#fff', size: 26 });
-                api.sendTo(s.p.id, { t: 'vibrate', ms: 120 });
-              }
-            }
-            if (Math.abs(gi.u) > HALF + 40) gifts.splice(i, 1);
           }
         }
+        for (const s of ps) if (s.out && s.body.getPosition().y < -12 && s.body.isActive()) s.body.setActive(false);
+        for (let i = gifts.length - 1; i >= 0; i--) if (gifts[i].body.getPosition().y < -12) { world.destroyBody(gifts[i].body); gifts.splice(i, 1); }
         const left = alive();
         if ((left.length === 0 || (left.length === 1 && ps.length > 1)) && endAt === null) endAt = t + 1.5;
       },
       draw(g, w, h) {
-        const s = Math.min(w / 1600, h / 900);
-        W = 1600; PX = 800; PY = 600;
+        const sc = Math.min(w / 1600, h / 900);
+        const th = -tilt(); // screen angle: positive means the right end goes down
         sky(g, w, h, t, 'dusk', { sunX: 0.2, sunY: 0.32 });
         mountains(g, w, h * 0.92, { mood: 'dusk', height: h * 0.38 });
         const [ox, oy] = fx.offset();
         g.save();
-        g.translate((w - 1600 * s) / 2 + ox, (h - 900 * s) / 2 + oy);
-        g.scale(s, s);
-        // snowy hills far below
+        g.translate((w - 1600 * sc) / 2 + ox, (h - 900 * sc) / 2 + oy);
+        g.scale(sc, sc);
         for (const [x, sz] of [[80, 150], [230, 110], [1380, 130], [1520, 170], [470, 80], [1160, 90]]) pine(g, x, 830 + Math.sin(x / 120) * 20, sz);
-        g.save(); g.translate(-200, 0); snowGround(g, 2000, 820, 200, t, { bump: 20, phase: -200 / 120 * 0 }); g.restore();
+        g.save(); g.translate(-200, 0); snowGround(g, 2000, 820, 200, t, { bump: 20 }); g.restore();
         // pivot: a stone base under a wooden trestle
         g.lineJoin = 'round';
         const stone = g.createLinearGradient(PX - 90, 0, PX + 90, 0);
@@ -153,34 +180,52 @@ export default {
         g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
         g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 4;
         for (const k of [0.45, 0.75]) { g.beginPath(); g.moveTo(PX - 90 * k, PY + 10 + (830 - PY) * k); g.lineTo(PX + 90 * k, PY + 10 + (830 - PY) * k); g.stroke(); }
-        g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(PX, PY + 16, 12, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
         // plank with wood grain and red handles
         g.save(); g.translate(PX, PY); g.rotate(th);
+        const HP = HALF * S;
         const wood = g.createLinearGradient(0, 0, 0, 34);
         wood.addColorStop(0, '#e0a868'); wood.addColorStop(1, '#a86a33');
-        roundRect(g, -HALF - 20, 0, HALF * 2 + 40, 34, 12); g.fillStyle = wood; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        roundRect(g, -HP - 20, 0, HP * 2 + 40, 34, 12); g.fillStyle = wood; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
         g.strokeStyle = 'rgba(90,50,20,.35)'; g.lineWidth = 2;
-        for (let k = 0; k < 7; k++) { const x0 = -HALF + k * HALF * 0.3; g.beginPath(); g.moveTo(x0, 10 + (k % 3) * 6); g.lineTo(x0 + 140, 10 + (k % 3) * 6); g.stroke(); }
-        g.fillStyle = '#e8283b'; g.fillRect(-HALF - 20, 4, 40, 26); g.fillRect(HALF - 20, 4, 40, 26);
-        g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(-HALF - 20, 4, 40, 26); g.strokeRect(HALF - 20, 4, 40, 26);
-        for (const gi of gifts) {
-          roundRect(g, gi.u - 26, -gi.y - 50, 52, 50, 8); g.fillStyle = gi.c; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
-          g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(gi.u - 22, -gi.y - 46, 12, 42);
-          g.fillStyle = '#ffd34d'; g.fillRect(gi.u - 5, -gi.y - 50, 10, 50);
-          // bow
-          g.beginPath(); g.ellipse(gi.u - 9, -gi.y - 54, 9, 6, -0.4, 0, Math.PI * 2); g.ellipse(gi.u + 9, -gi.y - 54, 9, 6, 0.4, 0, Math.PI * 2); g.fill(); g.lineWidth = 2.5; g.stroke();
-        }
+        for (let k = 0; k < 7; k++) { const x0 = -HP + k * HP * 0.3; g.beginPath(); g.moveTo(x0, 10 + (k % 3) * 6); g.lineTo(x0 + 140, 10 + (k % 3) * 6); g.stroke(); }
+        g.fillStyle = '#e8283b'; g.fillRect(-HP - 20, 4, 40, 26); g.fillRect(HP - 20, 4, 40, 26);
+        g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(-HP - 20, 4, 40, 26); g.strokeRect(HP - 20, 4, 40, 26);
         g.restore();
+        g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(PX, PY + 16, 12, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+        for (const gi of gifts) {
+          const p = gi.body.getPosition();
+          g.save();
+          g.translate(PX + p.x * S, PY - p.y * S);
+          g.rotate(-gi.body.getAngle());
+          if (gi.r) {
+            const r = gi.r * S;
+            const grd = g.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
+            grd.addColorStop(0, shade(gi.c, 0.5)); grd.addColorStop(1, gi.c);
+            g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = grd; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+            g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r * 0.62, 0, Math.PI * 2); g.stroke();
+            g.fillStyle = '#ffd34d'; g.fillRect(-6, -r - 7, 12, 9); g.lineWidth = 3; g.strokeStyle = INK; g.strokeRect(-6, -r - 7, 12, 9);
+          } else {
+            const W2 = gi.w * S, H2 = gi.h * S;
+            roundRect(g, -W2 / 2, -H2 / 2, W2, H2, 8); g.fillStyle = gi.c; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+            g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-W2 / 2 + 4, -H2 / 2 + 4, 12, H2 - 8);
+            g.fillStyle = '#ffd34d'; g.fillRect(-5, -H2 / 2, 10, H2);
+            g.beginPath(); g.ellipse(-9, -H2 / 2 - 4, 9, 6, -0.4, 0, Math.PI * 2); g.ellipse(9, -H2 / 2 - 4, 9, 6, 0.4, 0, Math.PI * 2); g.fill(); g.lineWidth = 2.5; g.stroke();
+          }
+          g.restore();
+        }
         for (const pl of ps) {
+          const p = pl.body.getPosition();
+          const x = PX + p.x * S, y = PY - (p.y - R) * S;
           if (pl.out) {
-            if (pl.fall < 1.5) drawBuddy(g, pl.fx, pl.fy, R, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, mood: 'ouch', tilt: pl.fall * 5, shadow: false });
+            if (p.y > -12) drawBuddy(g, x, y, R * S, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, mood: 'ouch', tilt: t * 5, shadow: false });
             continue;
           }
-          const lift = pl.jump > 0 ? Math.sin((1 - pl.jump / JUMP) * Math.PI) * 90 : 0;
-          const x = plankX(pl.u), y = plankY(pl.u);
-          const danger = Math.abs(pl.u) > HALF - 120;
-          drawBuddy(g, x, y - lift, R, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, tilt: th, lookX: pl.ix, mood: danger ? 'ouch' : 'focus', walk: Math.abs(pl.v) > 40 ? t * 12 : 0 });
-          text(g, pl.p.name, x, y - lift - R * 2.9, 18, { fill: pl.p.color });
+          const edge = Math.abs(pl.u) > HALF - 2.4;
+          const v = pl.body.getLinearVelocity();
+          // squash when landing, stretch when flying up
+          const sq = pl.air > 0.05 ? clamp(1 + v.y * 0.02, 0.85, 1.18) : 1;
+          drawBuddy(g, x, y, R * S, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, tilt: pl.air > 0.05 ? 0 : th, lookX: pl.ix, sq, mood: pl.hitT > 0 ? 'ouch' : edge ? 'ouch' : 'focus', walk: Math.abs(v.x) > 0.8 && !pl.air ? t * 12 : 0, shadow: !pl.air });
+          text(g, pl.p.name, x, y - R * S * 2.9, 18, { fill: pl.p.color });
         }
         // tilt meter
         roundRect(g, 800 - 160, 110, 320, 22, 11); g.fillStyle = 'rgba(255,255,255,.8)'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();

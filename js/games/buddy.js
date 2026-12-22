@@ -14,8 +14,35 @@ export function cleanLook(l) {
   const extra = EXTRAS.some(x => x[0] === l?.extra) ? l.extra : 'none';
   return { hat, extra };
 }
+// Team mode: the team of each colour (0 red, 1 blue), drawn as a coloured ring at the buddy's feet.
+const teams = new Map();
+const TEAM_RING = ['#e8283b', '#3fa7ff'];
+export function setTeam(color, team) {
+  if (team === 0 || team === 1) teams.set(color, team); else teams.delete(color);
+}
 export function setLook(color, look) {
   if (look) looks.set(color, cleanLook(look)); else looks.delete(color);
+}
+
+// Juice every game gets for free: buddies lean into the way they run, squash when they land, stretch
+// when they jump and wobble like jelly when they get hit. Worked out from how they move between frames,
+// one record per colour and size (so the small faces in a score list do not mix with the big buddy).
+const juice = new Map();
+function juiceOf(color, r, x, lift, mood, t) {
+  const key = color + '|' + Math.round(r);
+  let j = juice.get(key);
+  if (!j) { j = { x, lift, t, lean: 0, rise: 0, land: -9, hurt: -9, mood }; juice.set(key, j); return j; }
+  const dt = t - j.t;
+  if (dt === 0) return j; // drawn again in the same frame (a second panel): same pose
+  if (dt > 0 && dt < 0.2) {
+    const want = Math.max(-0.22, Math.min(0.22, (x - j.x) / dt / (r * 28)));
+    j.lean += (want - j.lean) * Math.min(1, dt * 10);
+    j.rise = Math.max(0, (lift - j.lift) / dt / (r * 40));
+    if (j.lift > r * 0.2 && lift <= r * 0.05) j.land = t;
+    if ((mood === 'ouch' || mood === 'dizzy') && j.mood !== mood) j.hurt = t;
+  } else { j.lean = 0; j.rise = 0; }
+  j.x = x; j.lift = lift; j.t = t; j.mood = mood;
+  return j;
 }
 
 /**
@@ -31,9 +58,19 @@ export function setLook(color, look) {
  * o.tilt     rotation in radians
  * o.img      a loaded <img> with the player's photo: it replaces the face
  * o.hat      a hat id (see HATS) or null; by default the player's own pick, or a Santa hat at Christmas
+ * o.juice    false to switch off the automatic lean / squash / wobble
  */
 export function drawBuddy(g, x, y, r, color, o = {}) {
-  const { t = 0, lookX = 0, lookY = 0, sq = 1, lift = 0, walk = 0, mood = 'happy', alpha = 1, style = 0, seed = 0, crown = false, tilt = 0, shadow = true, img = null } = o;
+  const { t = 0, lookX = 0, lookY = 0, lift = 0, walk = 0, mood = 'happy', alpha = 1, style = 0, seed = 0, crown = false, shadow = true, img = null } = o;
+  let { sq = 1, tilt = 0 } = o;
+  if (o.juice !== false && t) {
+    const j = juiceOf(color, r, x, lift, mood, t);
+    tilt += j.lean;
+    sq *= 1 + Math.min(0.14, j.rise);
+    const tl = t - j.land, th = t - j.hurt;
+    if (tl >= 0 && tl < 0.45) sq *= 1 - 0.28 * Math.exp(-tl * 9) * Math.cos(tl * 22);
+    if (th >= 0 && th < 0.7) sq *= 1 + 0.16 * Math.exp(-th * 6) * Math.sin(th * 34);
+  }
   const look = looks.get(color);
   let hat = o.hat === undefined ? (look?.hat || (XMAS ? 'santa' : null)) : o.hat;
   if (hat === 'none') hat = null;
@@ -50,6 +87,14 @@ export function drawBuddy(g, x, y, r, color, o = {}) {
     g.beginPath();
     g.ellipse(0, 0, r * 0.85 * k, r * 0.24 * k, 0, 0, Math.PI * 2);
     g.fill();
+  }
+  const team = teams.get(color);
+  if (team !== undefined && r >= 12 && o.team !== false) {
+    g.beginPath();
+    g.ellipse(0, 0, r * 1.05, r * 0.32, 0, 0, Math.PI * 2);
+    g.lineWidth = Math.max(3, r * 0.14);
+    g.strokeStyle = TEAM_RING[team];
+    g.stroke();
   }
 
   g.translate(0, -lift);

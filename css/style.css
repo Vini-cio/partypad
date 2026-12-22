@@ -68,7 +68,7 @@ button.ghost {
 .host header { display: flex; justify-content: space-between; align-items: center; padding: 14px 34px 10px; }
 .tools { display: flex; gap: 12px; }
 .lobby-grid {
-  display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 28px;
+  display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 28px;
   padding: 6px 34px 30px; align-items: start;
 }
 .join-card { padding: 18px 24px 20px; text-align: center; transform: rotate(-1.2deg); }
@@ -93,7 +93,7 @@ button.ghost {
 .players-card { padding: 14px 18px 12px; }
 .players-card h2 { font-size: 24px; display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
 .count { font-size: 15px; background: #f0eef8; padding: 2px 10px; border-radius: 99px; color: var(--soft); }
-.players { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+.players { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 1100px) { .players { grid-template-columns: repeat(4, 1fr); } }
 .slot {
   display: flex; flex-direction: column; align-items: center; border-radius: 16px; padding: 2px 4px 6px;
@@ -571,6 +571,7 @@ html.xmas body {
   .pad #lobby { flex-direction: row; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px 14px; }
   .pad #lobby .me-buddy { width: 64px; height: 59px; }
   .pad #lobby .me { font-size: 24px; }
+  .pad #lobby .team-box { flex-basis: 100%; margin: 0 auto; padding: 6px 12px; } /* its own row, under the round buttons */
   #gamePick { flex-basis: 100%; width: 100%; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   #gamePick button { min-height: 84px; padding: 8px 6px; font-size: 14px; border-radius: 14px; }
   #gamePick button .gi, #gamePick .gi { width: 38px; height: 38px; font-size: 22px; border-radius: 11px; }
@@ -738,3 +739,16 @@ html.xmas body {
   content: '✖'; position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center;
   border-radius: 50%; background: #ff5a5f; color: #fff; font-size: 13px; border: 2px solid var(--ink);
 }
+
+/* team mode: TV bar with each team's trophies, a coloured edge on every player, and the phone's team box */
+.team-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 10px; font-weight: 700; }
+.team-bar .tm { padding: 6px 12px; border-radius: 999px; color: #fff; border: 3px solid var(--ink, #1d1d2b); white-space: nowrap; }
+.team-bar .tm0 { background: #e8283b; }
+.team-bar .tm1 { background: #3fa7ff; }
+.team-bar small { opacity: .8; font-weight: 600; }
+.team-bar .chip { padding: 6px 12px; }
+#players .slot.team-0 { box-shadow: inset 0 -8px 0 #e8283b; }
+#players .slot.team-1 { box-shadow: inset 0 -8px 0 #3fa7ff; }
+.team-box { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 4px auto 10px; padding: 8px 12px; border-radius: 16px; background: var(--tc); color: #fff; border: 3px solid #1d1d2b; max-width: 420px; }
+.team-box b { font-size: 15px; }
+.team-box button { padding: 6px 12px; font-size: 14px; background: #fff; color: #1d1d2b; border-radius: 12px; border: 2px solid #1d1d2b; }

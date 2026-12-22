@@ -9,7 +9,7 @@ const BLOCKS = [
   { fill: '#f0a560', h: 0.16, delay: 0.2 }, // 3rd
 ];
 
-export function createResults({ def, results, players }) {
+export function createResults({ def, results, players, team = null }) {
   const fx = new FX();
   const snap = p => ({ name: p.name, color: p.color, style: p.style, seed: p.seed, score: p.score, img: p.img });
   const entries = results.map(r => ({ ...r, p: snap(players.get(r.id)) }));
@@ -43,6 +43,7 @@ export function createResults({ def, results, players }) {
       text(g, '🏆 ¡Resultados!', 0, -8, 38, { fill: INK, stroke: null });
       text(g, `${def.emoji} ${def.name}`, 0, 24, 20, { fill: '#7a7a90', stroke: null, weight: 600 });
       g.restore();
+      if (team) teamBanner(g, w / 2, 140, team, t, false);
 
       // podium: 2nd, 1st, 3rd
       const base = h * 0.9;
@@ -113,7 +114,23 @@ export function createResults({ def, results, players }) {
 
 // Final podium of the night: the overall top three, fireworks, the rest of the field and the awards.
 // ranks: [{ p, rank }] best first (p is the host's player); awards: [{ icon, title, who: [p], detail }].
-export function createFinal({ ranks, awards, games }) {
+// Team mode: who took this round (or the whole night) and the trophy count.
+function teamBanner(g, x, y, team, t, final) {
+  const k = ease.outBack(clamp01((t - 0.5) / 0.4));
+  if (k <= 0) return;
+  const [a, b] = team.names;
+  const score = `🏆 ${a.icon} ${team.wins[0]} – ${team.wins[1]} ${b.icon}`;
+  const head = team.winner < 0 ? (final ? '🤝 ¡Empate entre equipos!' : '🤝 Ronda empatada') : final ? `¡Ganan los ${team.names[team.winner].name}!` : `${team.names[team.winner].icon} Ronda para los ${team.names[team.winner].name}`;
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  panel(g, -250, -30, 500, 60, 22, team.winner < 0 ? '#fff' : team.names[team.winner].color, 6);
+  text(g, head, 0, -6, 24, { fill: team.winner < 0 ? INK : '#fff', stroke: null, maxW: 470 });
+  text(g, score, 0, 18, 17, { fill: team.winner < 0 ? '#7a7a90' : '#fff', stroke: null, weight: 600 });
+  g.restore();
+}
+
+export function createFinal({ ranks, awards, games, team = null }) {
   const fx = new FX();
   const snap = p => ({ name: p.name, color: p.color, style: p.style, seed: p.seed, score: p.score, img: p.img });
   const list = ranks.map(r => ({ rank: r.rank, p: snap(r.p) }));
@@ -145,6 +162,7 @@ export function createFinal({ ranks, awards, games }) {
       panel(g, -300, -44, 600, 88, 30, '#fff', 7);
       text(g, '🏆 ¡Gran final de la noche!', 0, -8, 38, { fill: INK, stroke: null });
       text(g, `${games} juego${games === 1 ? '' : 's'} · puntos totales`, 0, 26, 20, { fill: '#7a7a90', stroke: null, weight: 600 });
+      if (team) { g.restore(); g.save(); teamBanner(g, w / 2, 140, team, t, true); }
       g.restore();
       // podium by overall place (ties share the block)
       const base = h * 0.9;
