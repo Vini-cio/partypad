@@ -210,8 +210,9 @@ function render(m) {
   switch (m.screen) {
     case 'lobby':
       mood = 'happy';
-      $('#gamePick').innerHTML = [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], [undefined, '']].map(([cat, title]) => {
-        const list = m.games.filter(g => g.cat === cat);
+      $('#gamePick').innerHTML = [...(m.cats || [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad']]), [undefined, '']].map(([cat, title]) => {
+        const known = (m.cats || []).map(c => c[0]);
+        const list = m.games.filter(g => cat === undefined ? !known.includes(g.cat) && g.cat !== 'social' && g.cat !== 'accion' : g.cat === cat);
         return list.length ? (title ? `<h3 class="gcat">${title}</h3>` : '') + list.map(g => `
         <button data-game="${g.id}" class="${g.id === m.myVote ? 'mine' : ''}" style="--c:${g.color || '#fff'}" ${g.ok ? '' : 'disabled'}>
           <span class="gi">${g.emoji}</span>
@@ -266,7 +267,7 @@ function render(m) {
       $('#padsTitle').textContent = m.title || '';
       $('#padsSub').textContent = m.sub || '';
       const grid = $('#padsGrid');
-      grid.className = `pads${m.pads.length <= 2 ? ' two' : ''}${m.pads.every(p => !p.label) ? ' bare' : ''}`;
+      grid.className = `pads${m.row ? ' row' : m.pads.length <= 2 ? ' two' : ''}${m.pads.every(p => !p.label) ? ' bare' : ''}`;
       grid.dataset.lock = m.lock ? '1' : '';
       grid.innerHTML = m.pads.map((p, i) => `<button data-i="${i}" style="--c:${p.color}">${p.icon ? `<span class="pi">${p.icon}</span>` : ''}${esc(p.label || '')}</button>`).join('');
       if (!same) $('#pads').scrollTop = 0;

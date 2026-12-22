@@ -21,8 +21,8 @@ Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin ap
   (o menos, hasta quedar por debajo de ~12 KB) y la manda a la tele en trozos pequeños por la misma conexión WebRTC
   (un único mensaje grande rompía la conexión en algunos móviles con fotos de la galería): no pasa por ningún servidor ni se guarda en ningún sitio
   (solo en el propio móvil, para no tener que elegirla otra vez).
-- **Edición Navidad** 🎄: nieve, gorros de Papá Noel, luces, cascabeles y Jingle Bells al ganar. Se activa sola del
-  1 de diciembre al 7 de enero; se fuerza con `?navidad=1` o se quita con `?navidad=0`.
+- **Edición Navidad** 🎄: nieve, gorros de Papá Noel, luces, cascabeles y Jingle Bells al ganar. Se activa sola según la fecha del
+  dispositivo que hace de tele, del 1 de diciembre al 7 de enero; se fuerza con `?navidad=1` o se quita con `?navidad=0`.
 
 ```
 index.html          pantalla de la tele: sala, QR, lista de jugadores, bucle de juego
@@ -61,6 +61,13 @@ js/games/<juego>.js un fichero por minijuego
 | 🗼 Torre de regalos | botón por turnos | Suelta el regalo sobre la torre; lo que sobresale se cae y si fallas quedas fuera |
 | 🦌 Simón de los renos | 4 botones de colores | Repite la secuencia que hacen los renos en la tele; un fallo y fuera |
 | 🍇 Las 12 uvas | botón | Toca justo en cada campanada (los cuartos no cuentan); más puntos cuanto más preciso |
+| 🦌 Vuelo de renos | botón | Aletea entre las chimeneas; cada una que pasas es un punto |
+| 🏎️ Derrape | joystick + 🔥 | Coches en un circuito ovalado que aceleran solos: gira y usa el turbo; 4 vueltas |
+| 🏃 Carrera de plataformas | joystick + ⤴️ | Corre y salta los huecos hasta la meta; si caes, vuelves a la última plataforma |
+| 🐧 Pingüinos cuesta arriba | izquierda / derecha | Alterna los pies para subir la cuesta; repetir pie te hace resbalar |
+| 🌋 ¡Que sube la lava! | joystick + ⤴️ | Sube de plataforma en plataforma antes de que te alcance la lava; el último en pie gana |
+| ☄️ Lluvia de meteoritos | joystick + 💨 | Sal del círculo rojo antes de que caiga el meteorito; el último en pie gana |
+| 🪢 La comba | botón | Salta justo cuando la cuerda llega a tus pies; cada vez más rápido |
 
 ## Probarlo en local
 
@@ -113,7 +120,10 @@ Pantallas de móvil disponibles para `screenFor` y `api.sendTo`:
 - `pads` `{ title, sub, pads: [{ label, icon, color }], lock }` → manda `{ k: 'pad', i }`
 - y los mensajes `toast` y `vibrate`.
 
-Cada juego lleva `cat: 'social'` o `'accion'`, que es la sección en la que aparece en la tele y en el móvil.
+Cada juego lleva `cat: 'social'` o `'accion'`, que es la sección en la que aparece en la tele y en el móvil. Los que son
+navideños de verdad se listan en `XMAS_GAMES` (`js/host.js`) y salen en la sección «🎄 Navideños»: la primera en temporada
+y la última el resto del año. `js/games/kit.js` tiene ayudas para los juegos de acción (encajar el mundo, marcador,
+temporizador y clasificación de los juegos de eliminación).
 Los textos de los juegos de hablar (preguntas, frases, regalos, mímicas, palabras prohibidas) están en `js/games/content.js`.
 
 Para que se vea como el resto, dibuja a los jugadores con `drawBuddy()` (de `buddy.js`), usa `FX` para los efectos

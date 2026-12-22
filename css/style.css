@@ -505,3 +505,9 @@ html.xmas body {
 @media (orientation: portrait) {
   .abtn-wrap { margin: 4vmin 0 max(6vmin, env(safe-area-inset-bottom)); }
 }
+.pads.row { grid-template-columns: 1fr 1fr; max-height: none; }
+.pads.row button { min-height: 52vh; font-size: 26px; }
+.pads.row button .pi { font-size: 54px; }
+
+/* the game list scrolls by itself when it does not fit (see scrollGames in host.js) */
+#games { overflow: hidden; align-content: start; padding: 2px 6px 10px 2px; scrollbar-width: none; }

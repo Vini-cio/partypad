@@ -24,13 +24,24 @@ import sled from './games/sled.js';
 import tower from './games/tower.js';
 import simon from './games/simon.js';
 import grapes from './games/grapes.js';
+import flap from './games/flap.js';
+import drift from './games/drift.js';
+import platform from './games/platform.js';
+import waddle from './games/waddle.js';
+import lava from './games/lava.js';
+import meteor from './games/meteor.js';
+import rope from './games/rope.js';
 
 const GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
   gifts, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
+  flap, drift, platform, waddle, lava, meteor, rope,
 ];
-for (const g of GAMES) g.cat = g.cat || (g.controls === 'custom' && g.id !== 'tower' && g.id !== 'simon' ? 'social' : 'accion');
-const CATS = [['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad']];
+// Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
+const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz']);
+for (const g of GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
+const XMAS_CAT = ['navidad', '🎄 Navideños'];
+const CATS = [...(XMAS ? [XMAS_CAT] : []), ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
 const COUNTDOWN = 3;
 const RESULTS_TIMEOUT = 25000;
 const VOTE_TIME = 20000; // from the first vote
@@ -296,6 +307,23 @@ function setInfo(html, cls) {
   info.className = `vote-info ${cls}`;
 }
 
+// When the list is taller than the TV, it fits the space left and drifts slowly up and down.
+const gamesBox = document.getElementById('games');
+let gamesDir = 1, gamesPause = 3, gamesY = 0;
+function fitGames() {
+  const top = gamesBox.getBoundingClientRect().top + scrollY;
+  gamesBox.style.maxHeight = `${Math.max(240, innerHeight - top - 18)}px`;
+}
+addEventListener('resize', fitGames);
+function scrollGames(dt) {
+  const max = gamesBox.scrollHeight - gamesBox.clientHeight;
+  if (max <= 2 || deciding) { gamesY = gamesBox.scrollTop; return; }
+  if (gamesPause > 0) { gamesPause -= dt; return; }
+  gamesY = Math.max(0, Math.min(max, gamesY + gamesDir * 28 * dt));
+  gamesBox.scrollTop = gamesY;
+  if (gamesY >= max || gamesY <= 0) { gamesDir *= -1; gamesPause = 4; }
+}
+
 function updateVoteUI() {
   if (mode !== 'lobby') return;
   const pick = pickedNow();
@@ -304,6 +332,7 @@ function updateVoteUI() {
       deciding.lastPick = pick;
       if (deciding.tied.length > 1) sfx.tick();
       for (const el of document.querySelectorAll('.game')) el.classList.toggle('picked', el.dataset.id === pick);
+      document.querySelector(`.game[data-id="${pick}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     const done = Date.now() - deciding.t0 >= deciding.dur * 0.8 || deciding.tied.length === 1;
     setInfo(done ? `🎉 ¡Gana <b>${esc(deciding.winner.name)}</b>!` : '🎲 ¡Empate! Sorteando…', 'big-info');
@@ -324,7 +353,7 @@ function screenFor(p) {
       return { t: 'screen', screen: 'msg', text: tie ? '🎲 ¡Empate!' : `¡Gana ${deciding.winner.emoji} ${deciding.winner.name}!`, sub: tie ? `Sorteo entre ${deciding.tied.map(g => g.name).join(' y ')}… ¡mira la tele!` : 'Prepárate…' };
     }
     return {
-      t: 'screen', screen: 'lobby', games: gameList(), myVote: votes.get(p.pid) || null,
+      t: 'screen', screen: 'lobby', cats: CATS, games: gameList(), myVote: votes.get(p.pid) || null,
       voted: votes.size, total: online().length, left: voteDeadline ? Math.max(0, Math.ceil((voteDeadline - Date.now()) / 1000)) : null,
     };
   }
@@ -447,6 +476,7 @@ function renderLobby() {
       </span>
     </button>`).join('')).join('');
   if (deciding) deciding.lastPick = null; // the cards were rebuilt: light the current one again
+  fitGames();
   lastInfo = '';
   updateVoteUI();
 }
@@ -562,6 +592,7 @@ function frame(now) {
     if (voteDeadline && Date.now() >= voteDeadline && !deciding) decide();
     if (deciding && Date.now() - deciding.t0 >= deciding.dur) startGame(deciding.winner.id);
     updateVoteUI();
+    scrollGames(dt);
   }
   if (mode === 'lobby') {
     drawLobbyBuddies(time);
