@@ -9,7 +9,7 @@ Abres la página en la pantalla grande, cada uno escanea el QR y a jugar. Sin ap
 - **Tiempo real por WebRTC** con [PeerJS](https://peerjs.com/): la tele abre una sala (un peer con id `partypad-v1-ABCD`)
   y los móviles se conectan **directamente** a ella. El servidor público gratuito de PeerJS solo se usa para el primer contacto.
 - **Física** con [planck.js](https://github.com/piqnt/planck.js) (Box2D en JavaScript, licencia MIT), copiado en `js/vendor/`
-  y usado desde `js/games/phys.js` en la torre de regalos, el balancín y el turrón. La calcula solo la tele.
+  y usado desde `js/games/phys.js` en la torre de regalos, el balancín, el turrón, los bolos y la catapulta. La calcula solo la tele.
 - **La tele manda**: lleva todo el estado del juego y lo dibuja en un `<canvas>`. Los móviles solo envían toques y
   joystick, y muestran la pantalla de mando que la tele les pide.
 - Si un móvil se desconecta (recarga, wifi), tiene **15 s** para volver con su color y sus puntos.
@@ -61,6 +61,7 @@ js/games/<juego>.js un fichero por minijuego
 | ☃️ Guerra de bolas de nieve | joystick + ❄️ | Lanza bolas hacia donde miras y escóndete tras los fuertes; cada impacto es un punto |
 | 🛷 Trineo cuesta abajo | joystick + ⤴️ | Esquiva árboles y rocas, salta y recoge regalos; cada vez más rápido |
 | 🗼 Torre de regalos | botón por turnos | Física de verdad: suelta el regalo de la grúa sobre la pila (cajas anchas, altas y bolas que ruedan); si se cae algo en tu turno pierdes un ❤️ (hay dos) |
+| 🎳 Bolos de muñecos | joystick + mantén 🎳 | Todos a la vez, cada uno en su pista, con física: coloca la bola, mantén 🎳 (barra de fuerza), apunta y suelta. Pleno +5, semipleno +3 |
 | 🍫 Saca el turrón | joystick + ✋ por turnos | Torre de turrones con física: elige uno, mantén ✋ para sacarlo poco a poco (los que cargan peso hacen temblar la torre) y ponlo arriba. Quien la tire pierde |
 | 🦌 Simón de los renos | 4 botones de colores | Repite la secuencia que hacen los renos en la tele; un fallo y fuera |
 | 🍇 Las 12 uvas | botón | Toca justo en cada campanada (los cuartos no cuentan); más puntos cuanto más preciso |
@@ -84,7 +85,7 @@ js/games/<juego>.js un fichero por minijuego
 | 🏒 Hockey a cuatro bandas | joystick + 💥 | Cada lado de la pista es la portería de alguien; cada gol encajado quita una vida |
 | 🏀 Canasta navideña | botón | Toca cuando la barra de fuerza esté en verde; en el centro es triple |
 | 🔥 Voleibol caliente | joystick + ⤴️ | Dos equipos y una pelota en llamas que se acelera; si cae en tu campo, punto para el rival |
-| 🏰 Catapulta de regalos | joystick + 🎁 | Apunta la parábola (dirección y fuerza) y lanza regalos a las dianas |
+| 🏰 Catapulta de regalos | joystick + 🎁 | Apunta la parábola y lanza regalos contra castillos de hielo, madera y cajas con física: tira a los muñecos (3 pts) y la estrella (5 pts) |
 | 🎯 Diana rápida | joystick + 🎯 | Mueve tu mirilla y acierta las bolas antes que nadie; la estrella vale 3 y el carbón resta |
 | 🧶 Jersey gemelo | botones de colores | Encuentra entre cuatro el jersey idéntico al modelo; desde la ronda 6 el modelo se esconde |
 | 🎅 El gorro trilero | botones numerados | El regalo se esconde bajo un gorro, los gorros se mezclan y adivinas dónde quedó |
@@ -127,7 +128,8 @@ Los juegos de pantalla dividida reparten la tele según cuántos jueguen: 1 ente
   uno juega a lo suyo y la ronda (🏆) es para el equipo con mejor media de puntos. Un aro de color bajo cada muñeco
   dice de qué equipo es, y el podio final anuncia el equipo ganador.
 - **¡FIN!**: al acabar cada juego, el último momento se ve a cámara lenta con el ganador antes de los resultados.
-- **¡Listo!**: antes de cada juego la tele lo presenta y cada móvil explica en qué consiste y qué mando usa; cada uno
+- **¡Listo!**: antes de cada juego la tele lo presenta con un tutorial animado (un móvil dibujado y un pulgar que mueve el
+  joystick, pulsa o mantiene el botón, paso a paso) y cada móvil muestra los mismos pasos; cada uno
   pulsa «✋ ¡Listo!» y la cuenta atrás empieza cuando están todos (o a los 20 s).
 - **⚙️ Ajustes** (en la tele, se guardan en ese navegador): juegos cortos (×0,6), normales o largos (×1,5), y quitar
   los juegos que no queráis; los quitados no salen ni en la votación ni en Sorpresa.

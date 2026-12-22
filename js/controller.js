@@ -19,7 +19,8 @@ const pid = localStorage.getItem('pp-pid') || (() => {
 let peer = null;
 let conn = null;
 let attempt = 0;
-let joined = false, kicked = false, autoTries = 0; // once in a room, a dropped connection retries by itself
+let joined = false, kicked = false, autoTries = 0;
+let stepTimer = null; // once in a room, a dropped connection retries by itself
 const AUTO_TRIES = 8;
 let joinCode = '';
 let joinName = '';
@@ -387,6 +388,15 @@ function render(m) {
       $('#readyName').textContent = m.name || '';
       $('#readyDesc').textContent = m.desc || '';
       $('#readyHow').textContent = m.how || '';
+      // the same steps the TV acts out, lit one after the other
+      if (!same || !$('#readySteps').children.length) {
+        $('#readySteps').innerHTML = (m.steps || []).map(x => `<li>${esc(x)}</li>`).join('');
+        clearInterval(stepTimer);
+        let k = 0;
+        const lit = () => [...$('#readySteps').children].forEach((li, j) => li.classList.toggle('on', j === k % Math.max(1, m.steps?.length || 1)));
+        lit();
+        stepTimer = setInterval(() => { k++; lit(); if (currentScreen !== 'ready') clearInterval(stepTimer); }, (m.stepT || 2.4) * 1000);
+      }
       $('#readyBtn').disabled = !!m.done;
       $('#readyBtn').textContent = m.done ? '✅ ¡Listo!' : '✋ ¡Listo!';
       $('#readyCount').textContent = `${m.n || 0}/${m.of || 0} listos${m.done ? ' · esperando a los demás' : ''}`;

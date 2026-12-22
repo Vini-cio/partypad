@@ -23,6 +23,7 @@ export default {
   cat: 'accion',
   desc: 'Por turnos, toca para soltar el regalo de la grúa sobre la pila. Hay regalos grandes, altos y bolas que ruedan, y todo tiene física: se inclinan y se caen. Si se cae algo en tu turno pierdes un ❤️ (tienes dos). ¡El último en pie gana!',
   controls: 'custom',
+  tutorial: [{ do: 'tap', text: 'Cuando te toque, toca 🎁 ¡SOLTAR!' }, { do: 'tap', text: 'Suéltalo con el regalo encima de la pila' }],
 
   create(api) {
     const ps = shuffle(api.players.map(p => ({ p, score: 0, lives: LIVES, hitAt: -1, out: false, outAt: 0, seed: p.seed, gone: false })));

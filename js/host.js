@@ -5,8 +5,9 @@ import { unlockAudio, audioReady, soundOn, setSound, sfx, music } from './audio.
 import { drawBuddy, cleanLook, setLook, setTeam } from './games/buddy.js';
 import { Snow } from './games/fx.js';
 import { XMAS } from './theme.js';
-import { text, panel, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
+import { text, panel, roundRect, ease, clamp01, fit, seedOf, INK } from './games/gfx.js';
 import { createResults, createFinal } from './results.js';
+import { wrap } from './games/scene.js';
 import tapRace from './games/tapRace.js';
 import reflex from './games/reflex.js';
 import stars from './games/stars.js';
@@ -63,11 +64,12 @@ import elves from './games/elves.js';
 import climb from './games/climb.js';
 import darkmaze from './games/darkmaze.js';
 import turron from './games/turron.js';
+import bowling from './games/bowling.js';
 import { prefs, TEAMS } from './games/kit.js';
 
 const ALL_GAMES = [
   drawGuess, impostor, quiz, mime, taboo, fill, trola, giftpitch,
-  gifts, turron, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
+  gifts, turron, bowling, snowball, sled, tower, simon, grapes, tapRace, reflex, stars,
   flap, drift, platform, waddle, lava, meteor, rope,
   pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
   soccer, hockey, basket, volley, catapult, targets,
@@ -75,7 +77,7 @@ const ALL_GAMES = [
   balloon, hotbomb, clock, tug, doors, elves, climb, darkmaze,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
-const XMAS_GAMES = new Set(['turron', 'giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
+const XMAS_GAMES = new Set(['turron', 'bowling', 'giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
 for (const g of ALL_GAMES) g.cat = XMAS_GAMES.has(g.id) ? 'navidad' : g.cat || (g.controls === 'custom' ? 'social' : 'accion');
 const XMAS_CAT = ['navidad', '🎄 Navideños'];
 const CATS = [...(XMAS ? [XMAS_CAT] : []), ['fiesta', '🎉 Fiesta de minijuegos'], ['social', '🎤 Para hablar y reír'], ['accion', '🕹️ De habilidad'], ...(XMAS ? [] : [XMAS_CAT])];
@@ -542,7 +544,7 @@ function screenFor(p) {
       const d = current.def;
       const how = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' }[d.controls] || '';
       const here = [...current.ids].filter(id => players.get(id)?.conn);
-      return { t: 'screen', screen: 'ready', emoji: d.emoji, name: d.name, desc: d.desc, how, done: current.ready.has(p.pid), n: here.filter(id => current.ready.has(id)).length, of: here.length };
+      return { t: 'screen', screen: 'ready', emoji: d.emoji, name: d.name, desc: d.desc, how, steps: tutorialSteps(d).map(st => `${ICON[st.do]} ${st.text}`), stepT: STEP_T, done: current.ready.has(p.pid), n: here.filter(id => current.ready.has(id)).length, of: here.length };
     }
     if (current.phase === 'countdown') {
       const d = current.def;
@@ -862,7 +864,7 @@ function resize() {
 // The game's card: name, emoji and what to do. e = seconds since it appeared (for the pop-in).
 function drawIntro(c, e) {
   const k = ease.outBack(clamp01(e / 0.45));
-  const w = Math.min(cw * 0.86, 900), h = 160;
+  const w = Math.min(cw * 0.86, 940), h = 170;
   g.save();
   g.translate(cw / 2, ch * 0.24);
   g.scale(k, k);
@@ -875,21 +877,108 @@ function drawIntro(c, e) {
   g.strokeStyle = INK;
   g.stroke();
   text(g, c.def.emoji, -w / 2 + 90, 4, 60, { stroke: null });
-  text(g, c.def.name, -w / 2 + 170, -30, 46, { fill: c.def.color, align: 'left', maxW: w - 200 });
-  const ds = fit(g, c.def.desc, w - 200, 24, 600);
-  text(g, c.def.desc, -w / 2 + 170, 28, ds, { fill: '#5d5d75', stroke: null, align: 'left', weight: 600 });
+  text(g, c.def.name, -w / 2 + 170, -44, 42, { fill: c.def.color, align: 'left', maxW: w - 200 });
+  // the description on up to three lines, as big as fits
+  let ds = 24, lines = wrap(g, c.def.desc, w - 200, ds, 600);
+  while (lines.length > 3 && ds > 14) { ds -= 1; lines = wrap(g, c.def.desc, w - 200, ds, 600); }
+  const lh = ds * 1.18, y0 = 26 - ((lines.length - 1) * lh) / 2 + (lines.length > 2 ? 6 : 0);
+  lines.forEach((ln, i) => text(g, ln, -w / 2 + 170, y0 + i * lh, ds, { fill: '#5d5d75', stroke: null, align: 'left', weight: 600, maxW: w - 200 }));
   g.restore();
 }
 
-// Before the countdown: the card, and everybody's buddy with a ✓ once they press «¡Listo!» on the phone.
+// ---------------------------------------------------------------- the 10-second tutorial
+// Each game's controls, as steps a cartoon thumb acts out on a drawn phone while everybody gets ready.
+// A game can give its own `tutorial: [{ do: 'stick' | 'press' | 'hold' | 'tap' | 'phone', text }]`;
+// otherwise the steps come from its controls and its hint («Muévete · 💥 embiste»).
+const STEP_T = 2.4;
+function tutorialSteps(def) {
+  if (def.tutorial) return def.tutorial;
+  const parts = (def.hint || '').split('·').map(x => x.trim()).filter(Boolean);
+  if (def.controls === 'stick') {
+    const a = def.aLabel || 'A';
+    const steps = parts.map(x => (x.includes(a) || /^pulsa/i.test(x)) ? { do: /mant[eé]n/i.test(x) ? 'hold' : 'press', text: x } : { do: 'stick', text: x });
+    if (!steps.some(st => st.do === 'stick')) steps.unshift({ do: 'stick', text: 'Muévete con el joystick' });
+    if (!steps.some(st => st.do !== 'stick')) steps.push({ do: 'press', text: `Pulsa ${a}` });
+    return steps;
+  }
+  if (def.controls === 'tap') return [{ do: 'tap', text: `Toca ${def.tapLabel || 'el botón grande'}` }, ...parts.map(x => ({ do: 'tap', text: x }))];
+  return [{ do: 'phone', text: 'Tu móvil te dice qué hacer en cada momento' }, ...parts.map(x => ({ do: 'phone', text: x }))];
+}
+const ICON = { stick: '🕹️', press: '👆', hold: '✋', tap: '👆', phone: '📱' };
+
+function drawThumb(x, y, down) {
+  g.save();
+  g.translate(x + 14, y + (down ? 10 : 26));
+  g.rotate(-0.5);
+  g.fillStyle = '#f2c29b';
+  g.beginPath(); g.ellipse(0, 22, 20, 34, 0, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = '#ffe3d3'; g.beginPath(); g.ellipse(0, 2, 11, 9, 0, 0, Math.PI * 2); g.fill(); // the nail
+  g.restore();
+}
+
+function drawTutorial(def, e, cx, cy, H) {
+  const steps = tutorialSteps(def);
+  const i = Math.floor(e / STEP_T) % steps.length, u = (e % STEP_T) / STEP_T;
+  const st = steps[i];
+  const k = H / 200; // everything below is drawn for a 200 px tall panel
+  g.save();
+  g.translate(cx, cy);
+  g.scale(k, k);
+  const PW = 330, PH = 170, px = -380, py = -PH / 2;
+  g.fillStyle = 'rgba(15,12,35,.72)'; roundRect(g, px - 24, -100, 890, 200, 28); g.fill(); // so the steps read over any game
+  // the phone, on its side
+  panel(g, px, py, PW, PH, 30, '#1d1d2b', 6);
+  g.fillStyle = '#2d2a52'; roundRect(g, px + 18, py + 14, PW - 36, PH - 28, 16); g.fill();
+  const sx = px + 95, sy = 0, ax = px + PW - 85, ay = 0;
+  if (st.do === 'stick' || st.do === 'press' || st.do === 'hold') {
+    // joystick on the left, the button on the right
+    const kx = st.do === 'stick' ? Math.sin(u * Math.PI * 4) * 26 : 0, ky = st.do === 'stick' ? Math.sin(u * Math.PI * 2) * 10 : 0;
+    g.fillStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.arc(sx, sy, 46, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.5)'; g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(sx + kx, sy + ky, 22, 0, Math.PI * 2); g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+    const down = st.do === 'press' ? (u > 0.25 && u < 0.4) || (u > 0.62 && u < 0.77) : st.do === 'hold' ? u > 0.2 && u < 0.8 : false;
+    const r = down ? 38 : 42;
+    if (down) { g.fillStyle = 'rgba(255,211,77,.35)'; g.beginPath(); g.arc(ax, ay, 56, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = def.color; g.beginPath(); g.arc(ax, ay, r, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+    text(g, def.aLabel || 'A', ax, ay + 2, 34, { stroke: null });
+    if (st.do === 'hold' && down) { g.strokeStyle = '#ffd34d'; g.lineWidth = 7; g.beginPath(); g.arc(ax, ay, 50, -Math.PI / 2, -Math.PI / 2 + ((u - 0.2) / 0.6) * Math.PI * 2); g.stroke(); }
+    if (st.do === 'stick') drawThumb(sx + kx, sy + ky, true);
+    else drawThumb(ax, ay, down);
+  } else if (st.do === 'tap') {
+    const down = (u * 6) % 1 < 0.35;
+    const r = down ? 50 : 56;
+    g.fillStyle = def.color; g.beginPath(); g.arc(px + PW / 2, 0, r, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+    text(g, '👆', px + PW / 2, 2, 34, { stroke: null });
+    drawThumb(px + PW / 2, 0, down);
+  } else {
+    // a phone screen with something on it, and the thumb touching it
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    for (let l = 0; l < 3; l++) { roundRect(g, px + 60, py + 40 + l * 32, (PW - 120) * (l === 2 ? 0.6 : 1), 18, 9); g.fill(); }
+    drawThumb(px + PW / 2 + Math.sin(u * Math.PI * 2) * 40, 10, u % 0.5 < 0.15);
+  }
+  // the steps, the current one lit
+  const lx = px + PW + 40, lh = Math.min(52, 180 / steps.length);
+  steps.forEach((s2, j) => {
+    const y = (j - (steps.length - 1) / 2) * lh;
+    const on = j === i;
+    if (on) { g.fillStyle = 'rgba(255,255,255,.95)'; roundRect(g, lx - 12, y - lh * 0.42, 470, lh * 0.84, 16); g.fill(); }
+    text(g, `${ICON[s2.do]}  ${s2.text}`, lx, y + 1, Math.min(28, lh * 0.55), { fill: on ? INK : 'rgba(255,255,255,.75)', stroke: null, align: 'left', maxW: 450, weight: on ? 800 : 600 });
+  });
+  g.restore();
+}
+
+// Before the countdown: the card, how to play, and everybody's buddy with a ✓ once they press «¡Listo!».
 function drawReady(c) {
   const e = READY_MAX - c.readyT;
-  g.fillStyle = 'rgba(25,20,45,.55)';
+  g.fillStyle = 'rgba(25,20,45,.6)';
   g.fillRect(0, 0, cw, ch);
   drawIntro(c, e);
+  const th = Math.min(200, ch * 0.26, cw * 0.2);
+  drawTutorial(c.def, e, cw / 2 - th * 0.2, ch * 0.5, th);
   const list = [...c.ids].map(id => players.get(id)).filter(Boolean);
-  const n = list.length, size = Math.min(130, (cw * 0.9) / Math.max(1, n));
-  const y = ch * 0.6, t = performance.now() / 1000;
+  const n = list.length, size = Math.min(100, (cw * 0.9) / Math.max(1, n), ch * 0.13);
+  const y = ch * 0.8, t = performance.now() / 1000;
   list.forEach((p, i) => {
     const x = cw / 2 + (i - (n - 1) / 2) * size;
     const ok = c.ready.has(p.pid);
@@ -900,7 +989,7 @@ function drawReady(c) {
   });
   const left = Math.max(0, Math.ceil(c.readyT));
   const nOk = list.filter(p => c.ready.has(p.pid)).length;
-  text(g, `Pulsad ✋ «¡Listo!» en el móvil · ${nOk}/${n} listos · empieza en ${left} s`, cw / 2, ch * 0.86, Math.min(30, cw / 40), { fill: '#fff' });
+  text(g, `Pulsad ✋ «¡Listo!» en el móvil · ${nOk}/${n} listos · empieza en ${left} s`, cw / 2, ch * 0.94, Math.min(28, cw / 42), { fill: '#fff' });
 }
 
 function drawCountdown(c) {
