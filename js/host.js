@@ -333,21 +333,25 @@ function setInfo(html, cls) {
   info.className = `vote-info ${cls}`;
 }
 
-// When the list is taller than the TV, it fits the space left and drifts slowly up and down.
+// The list fills the space left on the TV and scrolls by hand (wheel, drag or touch).
+// The tabs above it filter by category; «Todos» shows every section.
 const gamesBox = document.getElementById('games');
-let gamesDir = 1, gamesPause = 3, gamesY = 0;
+let catFilter = 'all';
 function fitGames() {
   const top = gamesBox.getBoundingClientRect().top + scrollY;
   gamesBox.style.maxHeight = `${Math.max(240, innerHeight - top - 18)}px`;
 }
 addEventListener('resize', fitGames);
-function scrollGames(dt) {
-  const max = gamesBox.scrollHeight - gamesBox.clientHeight;
-  if (max <= 2 || deciding) { gamesY = gamesBox.scrollTop; return; }
-  if (gamesPause > 0) { gamesPause -= dt; return; }
-  gamesY = Math.max(0, Math.min(max, gamesY + gamesDir * 28 * dt));
-  gamesBox.scrollTop = gamesY;
-  if (gamesY >= max || gamesY <= 0) { gamesDir *= -1; gamesPause = 4; }
+function renderTabs() {
+  const tabs = [['all', '🎮 Todos', GAMES.length], ...CATS.map(([cat, title]) => [cat, title, GAMES.filter(g => g.cat === cat).length])];
+  $('#catTabs').innerHTML = tabs.map(([cat, title, n]) =>
+    `<button class="cat-tab ${cat === catFilter ? 'on' : ''}" data-cat="${cat}">${title} <span class="n">${n}</span></button>`).join('');
+}
+function setCat(cat) {
+  if (cat === catFilter) return;
+  catFilter = cat;
+  renderLobby();
+  gamesBox.scrollTop = 0;
 }
 
 function updateVoteUI() {
@@ -357,6 +361,8 @@ function updateVoteUI() {
     if (pick !== deciding.lastPick) {
       deciding.lastPick = pick;
       if (deciding.tied.length > 1) sfx.tick();
+      // the roulette may land on a game hidden by the tab: show them all
+      if (!document.querySelector(`.game[data-id="${pick}"]`)) setCat('all');
       for (const el of document.querySelectorAll('.game')) el.classList.toggle('picked', el.dataset.id === pick);
       document.querySelector(`.game[data-id="${pick}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
@@ -492,7 +498,10 @@ function renderLobby() {
   $('#players').innerHTML = html;
   const nOn = online().length;
   const ctl = { stick: '🕹️ Joystick', tap: '👆 Botón', custom: '📱 En el móvil' };
-  $('#games').innerHTML = CATS.map(([cat, title]) => `<h3 class="gcat">${title}</h3>` + GAMES.filter(g => g.cat === cat).map(g => `
+  renderTabs();
+  const keep = gamesBox.scrollTop;
+  const shown = catFilter === 'all' ? CATS : CATS.filter(([cat]) => cat === catFilter);
+  $('#games').innerHTML = shown.map(([cat, title]) => (catFilter === 'all' ? `<h3 class="gcat">${title}</h3>` : '') + GAMES.filter(g => g.cat === cat).map(g => `
     <button class="game ${voteCount(g.id) ? 'voted' : ''}" data-id="${g.id}" style="--c:${g.color}" title="${esc(g.desc)}" ${nOn >= (g.minPlayers || 1) ? '' : 'disabled'}>
       <span class="band"><span class="emoji">${g.emoji}</span></span>
       <span class="votes">${[...votes].filter(([, v]) => v === g.id).map(([pid]) => `<i style="background:${players.get(pid)?.color}"></i>`).join('')}</span>
@@ -503,6 +512,7 @@ function renderLobby() {
     </button>`).join('')).join('');
   if (deciding) deciding.lastPick = null; // the cards were rebuilt: light the current one again
   fitGames();
+  gamesBox.scrollTop = keep;
   lastInfo = '';
   updateVoteUI();
 }
@@ -618,7 +628,6 @@ function frame(now) {
     if (voteDeadline && Date.now() >= voteDeadline && !deciding) decide();
     if (deciding && Date.now() - deciding.t0 >= deciding.dur) startGame(deciding.winner.id);
     updateVoteUI();
-    scrollGames(dt);
   }
   if (mode === 'lobby') {
     drawLobbyBuddies(time);
@@ -662,7 +671,22 @@ function frame(now) {
 
 // ---------------------------------------------------------------- wiring
 
+$('#catTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.cat-tab');
+  if (tab) setCat(tab.dataset.cat);
+});
+// drag the list with the mouse as on a phone; a real drag does not open the game under the pointer
+let drag = null;
+gamesBox.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) drag = { y: e.clientY, top: gamesBox.scrollTop, moved: false }; });
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dy = e.clientY - drag.y;
+  if (Math.abs(dy) > 6) drag.moved = true;
+  if (drag.moved) gamesBox.scrollTop = drag.top - dy;
+});
+addEventListener('pointerup', () => { if (drag?.moved) gamesBox.dataset.dragged = '1'; drag = null; });
 $('#games').addEventListener('click', e => {
+  if (gamesBox.dataset.dragged) { delete gamesBox.dataset.dragged; return; }
   const btn = e.target.closest('.game');
   if (btn && !btn.disabled) startGame(btn.dataset.id);
 });

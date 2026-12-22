@@ -509,5 +509,17 @@ html.xmas body {
 .pads.row button { min-height: 52vh; font-size: 26px; }
 .pads.row button .pi { font-size: 54px; }
 
-/* the game list scrolls by itself when it does not fit (see scrollGames in host.js) */
-#games { overflow: hidden; align-content: start; padding: 2px 6px 10px 2px; scrollbar-width: none; }
+/* the game list scrolls by hand when it does not fit; the tabs above filter it by category */
+#games { overflow-y: auto; overscroll-behavior: contain; align-content: start; padding: 2px 10px 10px 2px;
+  scrollbar-width: thin; scrollbar-color: #fff8 transparent; cursor: grab; }
+#games::-webkit-scrollbar { width: 10px; }
+#games::-webkit-scrollbar-thumb { background: #ffffff88; border-radius: 10px; border: 2px solid var(--ink); }
+.cat-tabs { display: flex; gap: 8px; margin: 12px 0 10px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.cat-tab {
+  flex: none; font: inherit; font-size: 16px; font-weight: 700; padding: 7px 14px; border-radius: 99px; cursor: pointer;
+  background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); white-space: nowrap;
+  transition: transform .08s;
+}
+.cat-tab:hover { transform: translateY(-2px); }
+.cat-tab.on { background: #ffd34d; transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.cat-tab .n { font-size: 12px; background: #0001; border-radius: 99px; padding: 1px 7px; margin-left: 2px; }
