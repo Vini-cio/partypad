@@ -120,7 +120,8 @@ Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión
 - **🎵 Música**: villancico original de fondo en la tele (campanas, bajo y cascabeles con WebAudio) mientras se elige
   juego y en los resultados; se calla durante los juegos. El botón 🎵 la quita y se recuerda.
 - **El móvil, en horizontal**: todos los mandos están pensados para el móvil tumbado. En Android, al unirse pasa a
-  pantalla completa y se bloquea en horizontal; en iPhone sale un aviso para girarlo. El doble toque y el pellizco no
+  pantalla completa y se bloquea en horizontal. Si la pantalla se queda en vertical (giro automático bloqueado o
+  iPhone), durante los juegos el mando se dibuja girado 90° y basta con tumbar el móvil. El doble toque y el pellizco no
   hacen zoom (el iPhone ignora `user-scalable=no`, así que se bloquea por código en `controller.js`).
 - **En la tele**, la lista de juegos se desplaza a mano (rueda, arrastrar o táctil) y se filtra con las pestañas de categoría.
 

@@ -48,11 +48,28 @@ function goLandscape() {
   if (!screen.orientation?.lock || !el.requestFullscreen || matchMedia('(display-mode: fullscreen)').matches) return;
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
 }
-let rotateTipShown = false;
-function rotateTip() {
-  if (rotateTipShown || !matchMedia('(orientation: portrait)').matches) return;
-  rotateTipShown = true;
-  setTimeout(() => toast('🔄 Gira el móvil: se juega mejor en horizontal'), 600);
+// If the screen stays upright anyway (auto-rotate off, or an iPhone), the controller is drawn turned 90°
+// during a game (.rot), so the stick is always on the left and the button on the right.
+const ROT_SCREENS = ['tap', 'stick', 'pads'];
+let rotWanted = false, rotTipShown = false;
+function applyRot() {
+  const on = rotWanted && innerHeight > innerWidth;
+  const body = document.body;
+  if (on) {
+    body.style.setProperty('--pw', `${innerWidth}px`);
+    body.style.setProperty('--ph', `${innerHeight}px`);
+  }
+  if (on === body.classList.contains('rot')) return;
+  body.classList.toggle('rot', on);
+  stickReset();
+  if (on && !rotTipShown) { rotTipShown = true; setTimeout(() => toast('🔄 Tumba el móvil para jugar'), 400); }
+}
+addEventListener('resize', applyRot);
+addEventListener('orientationchange', () => setTimeout(applyRot, 200));
+// pointer position inside an element, in the element's own (possibly turned) frame
+function localXY(e, el) {
+  const r = el.getBoundingClientRect();
+  return document.body.classList.contains('rot') ? [e.clientY - r.top, r.right - e.clientX] : [e.clientX - r.left, e.clientY - r.top];
 }
 
 // ---------------------------------------------------------------- views
@@ -233,7 +250,10 @@ let taps = 0;
 function render(m) {
   stickReset();
   hud(['tap', 'stick', 'pads'].includes(m.screen), m.game || '');
-  if (['tap', 'stick', 'pads', 'draw'].includes(m.screen)) rotateTip();
+  // in-game messages keep the controller turned; any other screen (lobby, results, typing…) goes back upright
+  if (ROT_SCREENS.includes(m.screen)) rotWanted = true;
+  else if (m.screen !== 'msg') rotWanted = false;
+  applyRot();
   const same = currentScreen === m.screen;
   currentScreen = m.screen;
   switch (m.screen) {
@@ -465,9 +485,7 @@ zone.addEventListener('pointerdown', e => {
   if (stickId !== null) return;
   stickId = e.pointerId;
   zone.setPointerCapture(e.pointerId);
-  const r = zone.getBoundingClientRect();
-  ox = e.clientX - r.left;
-  oy = e.clientY - r.top;
+  [ox, oy] = localXY(e, zone);
   base.style.left = `${ox}px`;
   base.style.top = `${oy}px`;
   base.classList.remove('hidden');
@@ -476,8 +494,8 @@ zone.addEventListener('pointerdown', e => {
 });
 zone.addEventListener('pointermove', e => {
   if (e.pointerId !== stickId) return;
-  const r = zone.getBoundingClientRect();
-  let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy;
+  const [x, y] = localXY(e, zone);
+  let dx = x - ox, dy = y - oy;
   const d = Math.hypot(dx, dy);
   if (d > RADIUS) { dx *= RADIUS / d; dy *= RADIUS / d; }
   moveKnob(dx, dy);
@@ -718,8 +736,9 @@ function animate(now) {
     const busy = !$('#draw').classList.contains('hidden');
     snowCanvas.classList.toggle('hidden', busy);
     if (!busy) {
-      const w = innerWidth, h = innerHeight;
-      if (snowCanvas.width !== w) { snowCanvas.width = w; snowCanvas.height = h; }
+      // the canvas's own size, so the flakes stay round when the controller is turned (.rot)
+      const w = snowCanvas.clientWidth || innerWidth, h = snowCanvas.clientHeight || innerHeight;
+      if (snowCanvas.width !== w || snowCanvas.height !== h) { snowCanvas.width = w; snowCanvas.height = h; }
       const sg = snowCanvas.getContext('2d');
       sg.clearRect(0, 0, w, h);
       snow.update(dt);
