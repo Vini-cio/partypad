@@ -104,6 +104,11 @@ Minijuegos cortos al estilo de las fiestas de minijuegos de consola, en versión
 | 🪢 Tira y afloja | botón | Dos equipos tocan sin parar para arrastrar la cuerda; si juegas solo, contra los duendes |
 | 🚪 Puertas de la suerte | botones numerados | Elige una puerta del calendario de Adviento; detrás de una hay carbón y quien la abre queda fuera |
 | 🧝 Aplasta duendes | cuadrícula 3×3 | Toca la chimenea por la que asoma el duende (+1); el dorado vale 3 y Papá Noel resta 2 |
+| 🏔️ Escalada al pico | joystick + ⤴️ | Pantalla dividida: cada uno trepa por su carril (los mismos salientes para todos); algunos se agrietan y otros se deslizan. El primero en la cumbre gana |
+| 🔦 Laberinto a oscuras | joystick + 💨 | Pantalla dividida: el mismo laberinto para todos, pero cada uno solo ve lo que alumbra su linterna. Busca los regalos (las estrellas valen 3) |
+
+Los juegos de pantalla dividida reparten la tele según cuántos jueguen: 1 entera, 2 mitades, 3-4 cuartos, 5-6 en
+3 × 2 y 7-8 en 4 × 2 (la escalada usa un carril por jugador hasta 4). El resto de juegos son de una pantalla para todos.
 
 ## La noche de juegos
 
@@ -202,6 +207,8 @@ Los juegos de «mira la tele y pulsa el botón correcto» (jersey, gorros, luces
 `js/games/quick.js`: el juego solo define cómo es cada ronda y cómo se dibuja.
 Para los decorados de invierno usa `js/games/art.js`: cielo (`sky`), montañas, abetos nevados (`pine`), suelo de nieve,
 `winterScene` (todo junto) y un muñeco de nieve completo (`drawSnowman`) que puede sujetar algo con la mano.
+Para pantalla dividida usa `js/games/split.js`: `splitRects(n, w, h)` da los recuadros según los jugadores, `inPanel()`
+dibuja dentro de uno recortado y `panelFrame()` le pone el borde y el nombre.
 Para los juegos de pista vista desde arriba, `arenaBackdrop(g, w, h, rect, mood)` pinta el paisaje alrededor de la pista
 (cielo, montañas y abetos; o con `{ indoor: true }` un salón con guirnalda y suelo de madera).
 Los textos de los juegos de hablar (preguntas, frases, regalos, mímicas, palabras prohibidas) están en `js/games/content.js`.

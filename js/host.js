@@ -60,6 +60,8 @@ import clock from './games/clock.js';
 import tug from './games/tug.js';
 import doors from './games/doors.js';
 import elves from './games/elves.js';
+import climb from './games/climb.js';
+import darkmaze from './games/darkmaze.js';
 import { prefs } from './games/kit.js';
 
 const ALL_GAMES = [
@@ -69,7 +71,7 @@ const ALL_GAMES = [
   pillow, sumo, bomber, paint, territory, colorfloor, thinice, bigball, seesaw,
   soccer, hockey, basket, volley, catapult, targets,
   jersey, cups, lights, bridge, tray, maze, fishing, ghost,
-  balloon, hotbomb, clock, tug, doors, elves,
+  balloon, hotbomb, clock, tug, doors, elves, climb, darkmaze,
 ];
 // Games whose whole idea is Christmas get their own section: first in season, last the rest of the year.
 const XMAS_GAMES = new Set(['giftpitch', 'grapes', 'simon', 'sled', 'snowball', 'tower', 'gifts', 'quiz', 'flap', 'bigball', 'cups', 'lights']);
