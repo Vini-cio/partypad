@@ -1,5 +1,6 @@
 // Territorio: leave your zone to draw a trail and come back to claim everything it encloses.
-// If someone runs over your trail, you lose it and go back home. Biggest territory wins.
+// If someone runs over your trail, you lose it and go back home. Lose all your land and you are out:
+// when only one player still has land the game ends early. Otherwise the biggest territory wins.
 import { text, roundRect, INK, shade } from './gfx.js';
 import { drawBuddy, drawDizzy } from './buddy.js';
 import { FX } from './fx.js';
@@ -19,7 +20,7 @@ export default {
   emoji: '🗺️',
   color: '#26a69a',
   cat: 'accion',
-  desc: 'Sal de tu zona dejando una estela y vuelve para quedarte con todo lo que rodees. Si alguien pisa tu estela, la pierdes. ¡Gana el territorio más grande!',
+  desc: 'Sal de tu zona dejando una estela y vuelve para quedarte con todo lo que rodees. Si alguien pisa tu estela, la pierdes, y si te quitan toda la tierra quedas fuera. ¡Gana el territorio más grande!',
   controls: 'stick',
   hint: 'Sal, rodea y vuelve a tu zona · ⚡ acelerón',
   aLabel: '⚡',
@@ -29,11 +30,12 @@ export default {
     const trail = new Uint8Array(GX * GY); // owner idx of a trail cell
     const ps = api.players.map((p, i) => {
       const [hx, hy] = HOMES[i % HOMES.length];
-      return { p, idx: i + 1, hx, hy, x: hx * CELL + CELL / 2, y: hy * CELL + CELL / 2, vx: 0, vy: 0, ix: 0, iy: 0, dx: 1, dy: 0, stun: 0, cells: 0, trailN: 0, seed: p.seed, cuts: 0 };
+      return { p, idx: i + 1, hx, hy, x: hx * CELL + CELL / 2, y: hy * CELL + CELL / 2, vx: 0, vy: 0, ix: 0, iy: 0, dx: 1, dy: 0, stun: 0, cells: 0, trailN: 0, seed: p.seed, cuts: 0, out: false, outAt: 0 };
     });
     const fx = new FX();
     const tick = { last: 99 };
-    let t = 0, ended = false;
+    let t = 0, ended = false, endAt = null;
+    const alive = () => ps.filter(s => !s.out);
     const at = (x, y) => y * GX + x;
     function claimHome(s, r = 2) {
       for (let y = s.hy - r; y <= s.hy + r; y++) for (let x = s.hx - r; x <= s.hx + r; x++) if (x >= 0 && y >= 0 && x < GX && y < GY) grid[at(x, y)] = s.idx;
@@ -69,23 +71,43 @@ export default {
       clearTrail(victim);
       victim.stun = 1.2;
       victim.x = victim.hx * CELL + CELL / 2; victim.y = victim.hy * CELL + CELL / 2; victim.vx = victim.vy = 0;
-      if (victim.cells < 9) { claimHome(victim, 1); recount(); }
       if (by) by.cuts++;
       sfx.hit(); fx.shake(8, 0.2);
       fx.pop(victim.x, victim.y - 60, '¡Cortado!', { fill: victim.p.color, size: 30 });
       api.sendTo(victim.p.id, { t: 'vibrate', ms: 300 });
       api.sendTo(victim.p.id, { t: 'toast', text: '✂️ ¡Te cortaron la estela!', kind: 'no' });
     }
+    // whoever has no land left is out; with one player left (in a game of several) it ends in a moment
+    function checkOut() {
+      for (const s of alive()) {
+        if (s.cells > 0) continue;
+        s.out = true; s.outAt = t; s.stun = 0; s.vx = s.vy = 0;
+        clearTrail(s);
+        sfx.fail(); fx.shake(10, 0.3);
+        fx.pop(s.x, s.y - 60, '¡Fuera!', { fill: s.p.color, size: 34 });
+        api.sendTo(s.p.id, { t: 'vibrate', ms: 450 });
+        api.sendTo(s.p.id, { t: 'screen', screen: 'msg', text: '🏳️ ¡Te quitaron toda la tierra!', sub: 'Mira la tele 📺' });
+      }
+      const al = alive();
+      if ((al.length === 0 || (al.length === 1 && ps.length > 1)) && endAt === null) endAt = t + 1.5;
+    }
     function end() {
       if (ended) return;
       ended = true;
-      api.finish([...ps].sort((a, b) => b.cells - a.cells).map(s => ({ id: s.p.id, score: s.cells, label: `${Math.round(s.cells / (GX * GY) * 100)} %` })));
+      // still in the game first (by land), then the ones out, the last to fall first
+      const order = [...ps].sort((a, b) => (a.out - b.out) || (a.out ? b.outAt - a.outAt : b.cells - a.cells));
+      api.finish(order.map(s => ({ id: s.p.id, score: s.out ? -1000 + s.outAt : s.cells, label: s.out ? '🏳️ sin tierra' : `${Math.round(s.cells / (GX * GY) * 100)} %${alive().length === 1 && ps.length > 1 ? ' 👑' : ''}` })));
     }
 
     return {
+      peek: () => ({ ps, t }), // for the test bots
+      screenFor(pid) {
+        const s = ps.find(s => s.p.id === pid);
+        return s?.out ? { t: 'screen', screen: 'msg', text: '🏳️ ¡Te quitaron toda la tierra!', sub: 'Mira la tele 📺' } : null;
+      },
       input(pid, msg) {
         const s = ps.find(s => s.p.id === pid);
-        if (!s) return;
+        if (!s || s.out) return;
         if (msg.k === 'stick') readStick(s, msg);
         else if (msg.k === 'a' && !(s.cd > 0) && !(s.stun > 0)) { s.dash = 0.3; s.cd = 3; sfx.dash(); }
       },
@@ -96,14 +118,17 @@ export default {
         clearTrail(s);
         for (let k = 0; k < grid.length; k++) if (grid[k] === s.idx) grid[k] = 0;
         ps.splice(i, 1);
+        recount();
+        checkOut();
       },
       update(dt) {
         t += dt;
         fx.update(dt);
         const left = DURATION - t;
-        if (left <= 0) return end();
+        if (left <= 0 || (endAt !== null && t >= endAt)) return end();
         hurry(tick, left);
         for (const s of ps) {
+          if (s.out) continue;
           s.stun -= dt; s.dash = (s.dash || 0) - dt; s.cd = (s.cd || 0) - dt;
           steer(s, dt, SPEED, { grip: 12, dash: 700 });
           s.x = clamp(s.x, 4, W - 4); s.y = clamp(s.y, 4, H - 4);
@@ -114,6 +139,7 @@ export default {
           if (grid[i] === s.idx) {
             if (s.trailN > 0) {
               const gained = capture(s);
+              checkOut();
               sfx.coin();
               if (gained > 0) { sfx.bigCoin(); fx.pop(s.x, s.y - 60, `+${gained}`, { fill: s.p.color, size: 34 }); api.sendTo(s.p.id, { t: 'vibrate', ms: 60 }); }
             }
@@ -142,13 +168,14 @@ export default {
           g.fillStyle = pl.p.color; g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 10); g.fill(); g.globalAlpha = 1;
         }
         for (const pl of ps) {
+          if (pl.out) continue;
           drawBuddy(g, pl.x, pl.y + R * 0.8, R, pl.p.color, { t, seed: pl.seed, style: pl.p.style, img: pl.p.img, walk: pl.walk, lookX: pl.dx, lookY: pl.dy, mood: pl.stun > 0 ? 'dizzy' : pl.trailN > 0 ? 'focus' : 'happy', hat: null });
           if (pl.stun > 0) drawDizzy(g, pl.x, pl.y - R * 1.6, R, t);
           text(g, pl.p.name, pl.x, pl.y - R * 2.2, 18, { fill: pl.p.color });
         }
         fx.draw(g);
         g.restore();
-        scoreStrip(g, ps, '🗺️', p => p.cells, { text: p => `${Math.round(p.cells / (GX * GY) * 100)}%` });
+        scoreStrip(g, ps, '🗺️', p => (p.out ? -1000 + p.outAt : p.cells), { text: p => (p.out ? '🏳️' : `${Math.round(p.cells / (GX * GY) * 100)}%`), dim: p => p.out });
         timer(g, w, DURATION - t);
       },
     };

@@ -72,7 +72,7 @@ js/games/<juego>.js un fichero por minijuego
 | 🥋 Sumo en el hielo | joystick + 💥 | Embiste para echar a los demás de un témpano resbaladizo que se encoge |
 | 🧨 Petardos | joystick + 🧨 | Laberinto con cajas: los petardos explotan en cruz y algunas cajas esconden mejoras |
 | 🎨 Guerra de pintura | joystick + 💦 | Pinta el suelo al moverte y lanza bombas de pintura; gana quien más pinte |
-| 🗺️ Territorio | joystick + ⚡ | Sal de tu zona, rodea terreno y vuelve para quedártelo; si pisan tu estela, la pierdes |
+| 🗺️ Territorio | joystick + ⚡ | Sal de tu zona, rodea terreno y vuelve para quedártelo; si pisan tu estela, la pierdes, y sin tierra quedas fuera |
 | 🟥 Baldosas de colores | joystick + 💨 | Ponte en el color que dice la tele antes de que caigan las demás baldosas |
 | 🧊 Hielo fino | joystick + ⤴️ | El hielo se agrieta si te quedas quieto; salta los agujeros |
 | ⛄ Bola de nieve gigante | joystick + 💨 | Rueda por la nieve para crecer; al chocar, la bola grande le roba a la pequeña |
